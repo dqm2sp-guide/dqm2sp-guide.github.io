@@ -46,8 +46,10 @@ function routeMaterial(m){
  const story=methods.find(x=>x.type==='story');
  if(story)return {score:1,label:story.label};
  if(encounters.length){
-  const place=mapById.get(encounters[0].map);
-  return {score:2,label:'出没记录 · '+(place?.name||'查看入手位置')+'（侦察条件见入手页）'};
+  const encounter=encounters.find(e=>!e.disputed)||encounters[0];
+  const place=mapById.get(encounter.map);
+  const where=[...new Set([place?.name,encounter.position].filter(Boolean))].join(' · ');
+  return {score:encounter.disputed?50:2,label:(encounter.disputed?'SP 出没存疑 · ':'')+(where||'出没区域待核实')};
  }
  const other=['master','bonus','egg','holy','online'].map(t=>methods.find(x=>x.type===t)).find(Boolean);
  return other?{score:other.type==='online'?10000:30,label:other.label}:{score:1000000,label:'入手方式待核实'};
@@ -98,7 +100,7 @@ function fullBreedingRoute(m){
  }
  routes.get(m.id).forEach(consider);
  for(const r of engine.incoming(m.id))consider(r);
- if(!selected)return '<p>未找到可从其他材料开始的配方。</p><button class="btn small" data-tab="obtain">查看入手方式</button>';
+ if(!selected)return '<h3>'+esc(name(m))+'</h3><p>暂无可从其他怪物起配的配方。</p><p>'+esc(routeMaterial(m).label)+'</p><button class="btn small" data-tab="obtain">查看入手方式</button>';
  const order=[],visited=new Set();
  const recipe=id=>id===m.id?selected:best.get(id).recipe;
  function visit(id){
@@ -113,18 +115,34 @@ function fullBreedingRoute(m){
   amounts.set(parent,(amounts.get(parent)||0)+amounts.get(id));
  const quantity=id=>amounts.get(id)>1?' ×'+amounts.get(id):'';
  const leaves=order.filter(id=>!recipe(id)),steps=order.filter(id=>recipe(id));
- function step(id){
-  const r=recipe(id),label={four:'四体祖辈',family:'系别配合',normal:'普通配合（+0 推算）',pair:'固定配合'}[r.type]||'配合';
-  const parentNames=r.parents.map(p=>esc(name(byId.get(p))));
-  const inputs=r.type==='four'?'先配（'+parentNames.slice(0,2).join(' ＋ ')+'）和（'+parentNames.slice(2).join(' ＋ ')+'），再配两只子代':parentNames.join(' ＋ ');
-  return '<li>'+mini(id,quantity(id))+'<small>'+label+'</small><div>'+inputs+'</div></li>';
+ function ingredient(id){
+  const monster=byId.get(id), next=recipe(id);
+  const action=next?'data-route-jump':'data-route-obtain';
+  return '<button class="route-ingredient" '+action+'="'+id+'">'+image(monster)+'<span><strong>'+esc(name(monster))+'</strong><small>'+esc(next?'查看这只怎么配 ↓':best.get(id).label)+'</small></span></button>';
  }
- return '<h4>基础材料 · 共 '+leaves.reduce((n,id)=>n+amounts.get(id),0)+' 只</h4><ul class="route-materials">'+leaves.map(id=>'<li>'+mini(id,quantity(id))+'<small>'+esc(best.get(id).label)+'</small></li>').join('')+'</ul><h4>配合顺序</h4><ol class="route-steps">'+steps.map(step).join('')+'</ol><p class="muted">按从零准备估算数量，每步列出配一只所需的亲代。普通配合以游戏预览为准。</p>';
+ function group(parents,label){
+  return '<div class="route-group">'+(label?'<b>'+label+'</b>':'')+parents.map(ingredient).join('<span class="route-plus" aria-hidden="true">＋</span>')+'</div>';
+ }
+ function diagram(id){
+  const r=recipe(id),four=r.type==='four';
+  const inputs=four?group(r.parents.slice(0,2),'亲代一 ← 这两只祖辈')+group(r.parents.slice(2),'亲代二 ← 这两只祖辈'):group(r.parents,'');
+  const label=four?'先分别配出两只亲代，再将亲代配合':r.type==='normal'?'普通配合 · 双亲 +0':'亲代材料';
+  return '<section class="route-diagram" tabindex="-1" id="route-step-'+id+'"><div class="route-result">'+image(byId.get(id))+'<div><small>'+(id===m.id?'目标怪物':'中间材料')+'</small><strong>'+esc(name(byId.get(id)))+quantity(id)+'</strong></div></div><div class="route-stem"></div><small>'+label+'</small><div class="route-inputs">'+inputs+'</div></section>';
+ }
+ return '<h3>终极配合路线图</h3>'+[...steps].reverse().map(diagram).join('')+'<h4>基础材料 · 共 '+leaves.reduce((n,id)=>n+amounts.get(id),0)+' 只</h4><ul class="route-materials">'+leaves.map(id=>'<li>'+mini(id,quantity(id))+'<small>'+esc(best.get(id).label)+'</small></li>').join('')+'</ul>';
 }
-document.addEventListener('toggle',e=>{
- const el=e.target;
- if(!el.matches?.('[data-full-route]')||!el.open||el.dataset.loaded)return;
- el.querySelector('.full-route-body').innerHTML=fullBreedingRoute(byId.get(+el.dataset.fullRoute));
- el.dataset.loaded='true';
-},true);
-function synthesisTreePanel(m){return '<details class="secondary-details" data-full-route="'+m.id+'"><summary>终极配合路线图</summary><div class="full-route-body"></div></details><ul class="tree-root">'+treeNode(m.id).replace('class="tree-expand"','open class="tree-expand"')+'</ul>';}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-route-jump],[data-route-obtain]');
+ if(!b)return;
+ if(b.dataset.routeJump){
+  const step=document.getElementById('route-step-'+b.dataset.routeJump);
+  if(step){step.focus({preventScroll:true});step.scrollIntoView({block:'start'});}
+ }else{
+  openMonster(+b.dataset.routeObtain);
+  state.detailTab='obtain';
+  renderModal();
+ }
+});
+function synthesisTreePanel(m){
+ return fullBreedingRoute(m)+'<details class="synthesis-tree"><summary>查看其他配方</summary><ul class="tree-root">'+treeNode(m.id)+'</ul></details>';
+}
