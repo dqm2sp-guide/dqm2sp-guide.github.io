@@ -36,3 +36,5 @@
 .route-materials li>small,.route-steps li>small{display:inline-block;margin:.25rem .5rem;color:#4d625b}
 .route-steps{padding-left:1.7rem}
 .route-steps li>div{margin:.25rem 0;overflow-wrap:anywhere}
+
+.traveler-panel{margin:.75rem 0;padding:.75rem 1rem;border:1px solid #c8bfa6;border-radius:.6rem}.traveler-panel summary,.traveler-pin{cursor:pointer}.traveler-panel details{margin-top:.8rem}.traveler-panel li{margin:.35rem 0}.traveler-teams{list-style:none;padding:0}.traveler-teams button{margin:.18rem}.traveler-panel button:focus-visible{outline:3px solid #945021}

@@ -99,6 +99,8 @@
 .route-materials li>small,.route-steps li>small{display:inline-block;margin:.25rem .5rem;color:#4d625b}
 .route-steps{padding-left:1.7rem}
 .route-steps li>div{margin:.25rem 0;overflow-wrap:anywhere}
+
+.traveler-panel{margin:.75rem 0;padding:.75rem 1rem;border:1px solid #c8bfa6;border-radius:.6rem}.traveler-panel summary,.traveler-pin{cursor:pointer}.traveler-panel details{margin-top:.8rem}.traveler-panel li{margin:.35rem 0}.traveler-teams{list-style:none;padding:0}.traveler-teams button{margin:.18rem}.traveler-panel button:focus-visible{outline:3px solid #945021}
 </style>
 </head><body>
 <a class="skip" href="#main">跳转到内容</a>
@@ -211,7 +213,8 @@ const D=window.DQM_DATA,C=window.DQM_CORE,byId=new Map(D.monsters.map(m=>[m.id,m
 const engine=C.createBreedingEngine(D.monsters);
 const EARLIER_RELEASE={version:'Beta 2026.11.08',date:'2026-11-08',changes:['中文名称：本轮新增修正 25 个怪物名，累计修正 71 个怪物名、3 个招式名。','搜索：保留旧译名与参考别名，地图找怪同步使用校对名称。','攻略：同步相关怪物名称，避免图鉴与剧情攻略叫法不一致。','网站：腾讯、Cloudflare 和 GitHub 三个入口同步更新。'],note:'本轮 6 个名称仍为编辑暂译；尚未逐条对齐手机 SP 汉化实机。'};
 const PREVIOUS_RELEASE={version:'Beta 2026.11.20',date:'2026-11-20',changes:['修复手机底部导航遮住图鉴分页的问题。','怪物位置逐条复核；可查看洞内搜索方位、容器线索和其他出没地点。','武器查询：查看装备条件及可装备的怪物。'],note:'洞内旧版分布图单独标注；有分歧的 SP 出没记录保留来源说明。'};
-const RELEASE={version:'Beta 2026.11.21.2',date:'2026-11-21',changes:['系别与阶级可直接叠加，换选只影响当前栏。','合成树直接展示亲代、四体祖辈分组和基础材料位置；点击中间材料可跳到对应配方。','开放 DQM2 SP 对战攻略与配队查询。','开放 DQM1 SP 独立图鉴、配合查询及剧情与练级攻略。'],note:'普通配合按双亲 +0 推算；对战资料为历史构筑参考。'};
+const ROUTES_RELEASE={version:'Beta 2026.11.21.2',date:'2026-11-21',changes:['系别与阶级可直接叠加，换选只影响当前栏。','合成树直接展示亲代、四体祖辈分组和基础材料位置；点击中间材料可跳到对应配方。','开放 DQM2 SP 对战攻略与配队查询。','开放 DQM1 SP 独立图鉴、配合查询及剧情与练级攻略。'],note:'普通配合按双亲 +0 推算；对战资料为历史构筑参考。'};
+const RELEASE={version:'Beta 2026.11.28',date:'2026-11-28',changes:['地图找怪新增旅行者巡查地点与五个世界的 50 组队伍。'],note:'点旅字标记查看巡查方向；队伍按世界查询。'};
 const STORE='dqm2sp-handbook-v1';let storageOk=true,save={owned:{},favorites:[],aliases:{}};
 try{const raw=localStorage.getItem(STORE);if(raw)save=C.validateSave({format:'dqm2sp-save',version:1,data:JSON.parse(raw)},new Set(byId.keys()))}catch{storageOk=false}
 const state={view:'catalog',facetMode:'single',q:'',family:'',rank:'',size:'',sort:'no',page:1,onlyOwned:false,families:[],ranks:[],sizes:[],advancedFilters:false,breedMode:'target',detailTab:'in',normalLimit:3,resistanceMode:'current',parentA:1,parentB:133,plusA:0,plusB:0,readyOnly:false,nearOnly:false,recipeKind:'all',skillQ:'',trail:[],selected:null,selectedSkill:null};
@@ -1124,7 +1127,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 document.addEventListener('change',e=>{const key=e.target.dataset.storyStep;if(!key)return;storyProgress.done=storyProgress.done.filter(x=>x!==key);if(e.target.checked)storyProgress.done.push(key);storeStory();const y=window.scrollY;renderGuides();window.scrollTo(0,y);document.querySelector('[data-story-step="'+key+'"]').focus({preventScroll:true});});
 
 function renderAbout(){
- $('#main').innerHTML=intro('手册属于你，记录也属于你。','本地查询，无需登录。先备份，再换设备。')+`<div class="settings"><article class="guide" id="release-notes"><h2>更新日志</h2><h3>${RELEASE.version}</h3><time datetime="${RELEASE.date}">${RELEASE.date}</time><ul>${RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p class="muted">${RELEASE.note}</p><details><summary>此前更新 · ${PREVIOUS_RELEASE.version}</summary><ul>${PREVIOUS_RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><h4>${EARLIER_RELEASE.version}</h4><ul>${EARLIER_RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></details></article>${!storageOk?'<div class="notice">当前浏览器的本地存储不可用或已有数据损坏，记录可能无法持久保存。请使用导出备份。</div>':''}<article class="guide"><h2>收藏与库存备份</h2><p>已拥有 ${countOwned()} 种，收藏 ${save.favorites.length} 种。记录保存在当前浏览器中，不会自动跨设备同步。浏览器清理数据后记录可能丢失。</p><button class="btn primary" data-export>导出备份</button><button class="btn" data-import>导入并合并备份</button><p>导入会合并收藏；拥有数量取两份记录的较大值，避免重复相加。同一怪物的别名以导入记录为准。导入前会自动下载一份原记录备份。</p></article><article class="guide"><h2>本地使用与手机访问</h2><p>电脑可直接打开“怪兽配合手册.html”，图片和数据均已内嵌。运行随附的本地服务后，同一局域网的手机可用服务显示的地址访问。局域网访问不提供加密，记录仍只保存在各自浏览器。</p><p>HTTPS 托管或电脑本机 localhost 环境支持离线缓存；手机通过普通局域网 HTTP 访问时，不保证离线和安装能力。页面会缓存资料，但不会自动同步库存。</p><p id="offline-state" class="muted"></p></article><article class="guide"><h2>Beta 测试发布</h2><p>欢迎试用。怪物名称、配合资料和攻略仍在校对；遇到错误时，请记下怪物名、所在页面和操作步骤。</p><p>收藏、库存和剧情勾选保存在当前浏览器。更换网址前，请先导出收藏与库存备份；剧情勾选暂不包含在备份中。</p></article><article class="guide"><h2>数据来源与准确性</h2><p>${D.meta.coverage}</p><p>抗性覆盖 ${D.meta.resistanceCovered} 条记录，其中 ${D.meta.resistanceCurrent} 条有强化分档表。专属怪物另一记录尚未匹配；未收录和来源歧义分别标记，不用普通抗性代替未知。</p><p>${D.meta.translation} 本地图像 ${D.meta.images} 张；图片缺失时使用文字占位。中文图片名称与关系按数据源编号关联。</p><p>快照日期：${D.meta.snapshot}。游戏及图片权利归各自权利人所有，本手册是非官方个人查询工具。</p><p><a href="https://soshage.com/dqm2sp/" target="_blank" rel="noopener noreferrer">怪物与技能数据来源</a> · <a href="https://gamewith.jp/dqm2-irurukasp/" target="_blank" rel="noopener noreferrer">用户提供的攻略参考</a></p></article></div>`;
+ $('#main').innerHTML=intro('手册属于你，记录也属于你。','本地查询，无需登录。先备份，再换设备。')+`<div class="settings"><article class="guide" id="release-notes"><h2>更新日志</h2><h3>${RELEASE.version}</h3><time datetime="${RELEASE.date}">${RELEASE.date}</time><ul>${RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><p class="muted">${RELEASE.note}</p><details><summary>此前更新 · ${ROUTES_RELEASE.version}</summary><ul>${ROUTES_RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><h4>${PREVIOUS_RELEASE.version}</h4><ul>${PREVIOUS_RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul><h4>${EARLIER_RELEASE.version}</h4><ul>${EARLIER_RELEASE.changes.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></details></article>${!storageOk?'<div class="notice">当前浏览器的本地存储不可用或已有数据损坏，记录可能无法持久保存。请使用导出备份。</div>':''}<article class="guide"><h2>收藏与库存备份</h2><p>已拥有 ${countOwned()} 种，收藏 ${save.favorites.length} 种。记录保存在当前浏览器中，不会自动跨设备同步。浏览器清理数据后记录可能丢失。</p><button class="btn primary" data-export>导出备份</button><button class="btn" data-import>导入并合并备份</button><p>导入会合并收藏；拥有数量取两份记录的较大值，避免重复相加。同一怪物的别名以导入记录为准。导入前会自动下载一份原记录备份。</p></article><article class="guide"><h2>本地使用与手机访问</h2><p>电脑可直接打开“怪兽配合手册.html”，图片和数据均已内嵌。运行随附的本地服务后，同一局域网的手机可用服务显示的地址访问。局域网访问不提供加密，记录仍只保存在各自浏览器。</p><p>HTTPS 托管或电脑本机 localhost 环境支持离线缓存；手机通过普通局域网 HTTP 访问时，不保证离线和安装能力。页面会缓存资料，但不会自动同步库存。</p><p id="offline-state" class="muted"></p></article><article class="guide"><h2>Beta 测试发布</h2><p>欢迎试用。怪物名称、配合资料和攻略仍在校对；遇到错误时，请记下怪物名、所在页面和操作步骤。</p><p>收藏、库存和剧情勾选保存在当前浏览器。更换网址前，请先导出收藏与库存备份；剧情勾选暂不包含在备份中。</p></article><article class="guide"><h2>数据来源与准确性</h2><p>${D.meta.coverage}</p><p>抗性覆盖 ${D.meta.resistanceCovered} 条记录，其中 ${D.meta.resistanceCurrent} 条有强化分档表。专属怪物另一记录尚未匹配；未收录和来源歧义分别标记，不用普通抗性代替未知。</p><p>${D.meta.translation} 本地图像 ${D.meta.images} 张；图片缺失时使用文字占位。中文图片名称与关系按数据源编号关联。</p><p>快照日期：${D.meta.snapshot}。游戏及图片权利归各自权利人所有，本手册是非官方个人查询工具。</p><p><a href="https://soshage.com/dqm2sp/" target="_blank" rel="noopener noreferrer">怪物与技能数据来源</a> · <a href="https://gamewith.jp/dqm2-irurukasp/" target="_blank" rel="noopener noreferrer">用户提供的攻略参考</a></p></article></div>`;
  $('#offline-state').textContent=location.protocol==='file:'?'当前为本地文件模式。单文件手册已内嵌图片和数据，可离线查询。':window.isSecureContext?'当前支持离线缓存；首次完成缓存后可离线访问。':'当前为普通 HTTP 局域网模式，请保持本地服务运行。';
 }
 function refreshSave(){persist();const scroll=$('.detail-scroll')?.scrollTop||0;renderMain();renderModal();if($('.detail-scroll'))$('.detail-scroll').scrollTop=scroll;$('#owned-total').textContent=countOwned();$('#fav-total').textContent=save.favorites.length;const cb=$('.count-bubble');if(cb)cb.textContent=save.favorites.length;}
@@ -2482,7 +2485,76 @@ const ATLAS_BOOK={
         }
       ],
       "theme": "desert",
-      "slug": "desert"
+      "slug": "desert",
+      "travelers": {
+        "spots": [
+          [
+            "cave",
+            "东部洞窟外向南"
+          ],
+          [
+            "oasis",
+            "绿洲营地水池旁"
+          ]
+        ],
+        "teams": [
+          [
+            131,
+            619,
+            670,
+            102
+          ],
+          [
+            549,
+            523,
+            291
+          ],
+          [
+            538,
+            99,
+            753,
+            560
+          ],
+          [
+            736,
+            621,
+            224,
+            243
+          ],
+          [
+            828,
+            767,
+            70,
+            572
+          ],
+          [
+            574,
+            761,
+            757
+          ],
+          [
+            633,
+            111,
+            290
+          ],
+          [
+            739,
+            536,
+            728,
+            180
+          ],
+          [
+            213,
+            229,
+            773
+          ],
+          [
+            766,
+            567
+          ]
+        ],
+        "map": "https://game8.jp/dqm2/318051#hm_6"
+      }
     },
     {
       "world": "水之世界",
@@ -3110,7 +3182,98 @@ const ATLAS_BOOK={
           "fill": "#a2c374"
         }
       ],
-      "links": []
+      "links": [],
+      "travelers": {
+        "spots": [
+          [
+            "",
+            "传送门祠堂南边"
+          ],
+          [
+            "325601",
+            "约尔德村西"
+          ],
+          [
+            "325604",
+            "西岬洞窟北"
+          ],
+          [
+            "325604",
+            "西岬洞窟西北的小岛"
+          ],
+          [
+            "325604",
+            "西岬洞窟西北陆地"
+          ],
+          [
+            "325603",
+            "波特里兹港东"
+          ],
+          [
+            "325603",
+            "波特里兹港西的小岛"
+          ],
+          [
+            "325603",
+            "波特里兹港西岸"
+          ]
+        ],
+        "teams": [
+          [
+            73,
+            80,
+            61,
+            51
+          ],
+          [
+            116,
+            368
+          ],
+          [
+            754,
+            742
+          ],
+          [
+            629,
+            360
+          ],
+          [
+            564,
+            639,
+            217,
+            212
+          ],
+          [
+            29,
+            11,
+            595,
+            12
+          ],
+          [
+            54,
+            575,
+            115,
+            781
+          ],
+          [
+            663,
+            416,
+            403
+          ],
+          [
+            210,
+            208,
+            206,
+            204
+          ],
+          [
+            611,
+            610,
+            433
+          ]
+        ],
+        "map": "https://game8.jp/dqm2/318051#hm_8"
+      }
     },
     {
       "world": "雪与冰世界",
@@ -3758,7 +3921,81 @@ const ATLAS_BOOK={
           "fill": "#78a58f"
         }
       ],
-      "links": []
+      "links": [],
+      "travelers": {
+        "spots": [
+          [
+            "325620",
+            "迷失森林东北"
+          ],
+          [
+            "325614",
+            "北港诺福入口右手边"
+          ],
+          [
+            "325616",
+            "西港威斯顿东"
+          ],
+          [
+            "325616",
+            "西港威斯顿东南，过桥后"
+          ]
+        ],
+        "teams": [
+          [
+            216,
+            237,
+            231
+          ],
+          [
+            144,
+            442,
+            169,
+            593
+          ],
+          [
+            306,
+            413,
+            300
+          ],
+          [
+            233,
+            415,
+            259
+          ],
+          [
+            393,
+            418
+          ],
+          [
+            791,
+            121,
+            792
+          ],
+          [
+            190,
+            282,
+            40,
+            320
+          ],
+          [
+            37,
+            323,
+            284,
+            191
+          ],
+          [
+            319,
+            138
+          ],
+          [
+            260,
+            168,
+            262
+          ]
+        ],
+        "map": "https://game8.jp/dqm2/318051#hm_10"
+      }
     },
     {
       "world": "天空世界",
@@ -4316,7 +4553,77 @@ const ATLAS_BOOK={
           "fill": "#abb39c"
         }
       ],
-      "links": []
+      "links": [],
+      "travelers": {
+        "spots": [
+          [
+            "325629",
+            "死者城堡入口左侧"
+          ],
+          [
+            "325628",
+            "风之塔入口附近"
+          ],
+          [
+            "325625",
+            "佩伊镇西，靠近镇口"
+          ],
+          [
+            "325625",
+            "佩伊镇西，远处；从西山飞过去"
+          ]
+        ],
+        "teams": [
+          [
+            98,
+            532,
+            152
+          ],
+          [
+            543,
+            644,
+            239
+          ],
+          [
+            431,
+            166,
+            432
+          ],
+          [
+            693,
+            230,
+            286,
+            694
+          ],
+          [
+            43,
+            662
+          ],
+          [
+            678,
+            666
+          ],
+          [
+            397,
+            44
+          ],
+          [
+            847,
+            832,
+            833,
+            831
+          ],
+          [
+            699,
+            122
+          ],
+          [
+            28,
+            15
+          ]
+        ],
+        "map": "https://game8.jp/dqm2/318051#hm_12"
+      }
     },
     {
       "world": "夹缝世界",
@@ -4522,7 +4829,66 @@ const ATLAS_BOOK={
           "325637",
           "325638"
         ]
-      ]
+      ],
+      "travelers": {
+        "spots": [
+          [
+            "325638",
+            "塔三楼东北。传送到通往四楼的路，向东飞回三楼"
+          ],
+          [
+            "325638",
+            "塔四楼东端"
+          ]
+        ],
+        "teams": [
+          [
+            205,
+            355,
+            53
+          ],
+          [
+            650,
+            46
+          ],
+          [
+            82,
+            220
+          ],
+          [
+            612,
+            429
+          ],
+          [
+            374,
+            677
+          ],
+          [
+            408,
+            258,
+            261,
+            405
+          ],
+          [
+            430,
+            34
+          ],
+          [
+            123,
+            171,
+            407
+          ],
+          [
+            9,
+            36
+          ],
+          [
+            358,
+            357
+          ]
+        ],
+        "map": "https://game8.jp/dqm2/318051#hm_14"
+      }
     },
     {
       "world": "最终钥匙世界",
@@ -4705,7 +5071,36 @@ function atlasRouteDetails(m){
  return caveSearchDiagram(map,hit)+hintLink+(links?'<details open><summary>其他可查地点</summary>'+links+'</details>':'')+(map?.url?'<a class="link-button" href="'+esc(map.url)+'" target="_blank" rel="noopener noreferrer">查看地点原图 ↗</a>':'');
 }
 function atlasOverlay(){const hits=focusedHits().filter(h=>!h.disputed);const active=new Set(atlasState.zone?[atlasState.zone]:hits.flatMap(l=>l.zones));return ATLAS.zones.filter(z=>active.has(z.id)).map(z=>z.shape?`<path class="atlas-highlight ${z.id==='field'?'atlas-wide':''}" data-zone="${z.id}" role="button" tabindex="0" aria-label="查看${esc(z.label)}的怪物" d="${z.shape}"/>`:`<ellipse class="atlas-highlight" cx="${ATLAS.landmarks.find(l=>(l.target||l.id)===z.id)?.x??z.x}" cy="${ATLAS.landmarks.find(l=>(l.target||l.id)===z.id)?.y??z.y}" rx="42" ry="36"/>`).join('')+ATLAS.landmarks.map(z=>{const isActive=active.has(z.target||z.id),labelWidth=Math.max(100,z.label.length*24+18);return `<g class="atlas-landmark ${isActive?'on':''}" ${z.decorative?'aria-hidden="true"':`data-zone="${z.id}" role="button" tabindex="0" aria-label="查看${esc(z.label)}的怪物"`} transform="translate(${z.x} ${z.y}) scale(.68)"><title>${esc(z.label)}</title><circle r="39" fill="${isActive?'#fff3c2':'#f9f3dc'}" fill-opacity=".9" stroke="${isActive?'#c28427':'#c1b289'}" stroke-width="2"/><g stroke="#5c6048" stroke-width="3" stroke-linejoin="round">${atlasIcon(z.icon)}</g><rect x="${-labelWidth/2}" y="36" rx="9" width="${labelWidth}" height="34"/><text y="61" text-anchor="middle">${esc(z.label)}</text></g>`;}).join('')+ATLAS.zones.filter(z=>active.has(z.id)&&!ATLAS.landmarks.some(l=>l.id===z.id)&&z.id!=='field').map(z=>`<g class="atlas-area-label" data-zone="${z.id}" role="button" tabindex="0" aria-label="查看${esc(z.label)}的怪物" transform="translate(${z.bounds[0]+z.bounds[2]/2} ${z.bounds[1]+z.bounds[3]/2})"><rect x="-90" y="-18" width="180" height="36" rx="9"/><text text-anchor="middle" y="8">${esc(z.label)}</text></g>`).join('');}
-function renderInteractiveAtlas(){if(mapWorld&&mapWorld!==ATLAS.world)switchAtlas(mapWorld);mapWorld=ATLAS.world;$('#main').innerHTML=`<div class="atlas-heading"><div><h1>地图找怪</h1><span>${esc(ATLAS.world)}</span></div><select id="interactive-world" aria-label="切换世界">${mapWorlds().map(w=>`<option ${w===ATLAS.world?'selected':''}>${esc(w)}</option>`).join('')}</select></div><div class="interactive-atlas"><section class="map-workspace" aria-label="${esc(ATLAS.world)}交互地图"><div class="atlas-place-bar"><select id="atlas-place" aria-label="选择地点"><option value="">世界全览</option>${atlasCurrentPlaces().map(p=>`<option value="${p.id}" ${ATLAS.zones.find(z=>z.id===atlasState.zone)?.map===p.id?'selected':''}>${esc(p.name)} · ${p.entries.length} 条记录</option>`).join('')}</select><span>${atlasCurrentPlaces().length} 个地点</span></div><div class="map-topline"><span id="atlas-status" aria-live="polite"></span><button class="link-button" data-atlas-clear>世界全览</button></div><div class="map-canvas"><svg id="interactive-map" viewBox="${Object.values(atlasState.view).join(' ')}" role="group" aria-label="${esc(ATLAS.world)}，可拖动和缩放" tabindex="0">${atlasTerrain()}<g id="atlas-overlay">${atlasOverlay()}</g><g id="atlas-pins">${atlasPins()}</g></svg><div class="map-zoom"><button data-atlas-zoom="in" aria-label="放大地图">＋</button><button data-atlas-zoom="out" aria-label="缩小地图">−</button><button data-atlas-fit aria-label="定位当前怪物">◎</button></div><span class="map-scale-note">${ATLAS.layout==='diagram'?'区域导航 · 非地理比例':'中文方位示意 · 非等比例'}</span></div><div id="atlas-selection" aria-live="polite"></div></section><aside class="map-roster"><div class="map-roster-heading"><h2 id="atlas-list-title">寻找怪物</h2><span id="atlas-count"></span></div><label class="search"><span aria-hidden="true">⌕</span><input id="atlas-monster-search" type="search" aria-label="地图怪物搜索" placeholder="搜全部世界的怪物 / 编号" value="${esc(atlasState.q)}"></label><div class="map-roster-filters"><select id="atlas-family" aria-label="地图系别筛选"><option value="">全部系别</option>${D.families.slice(1).map((v,i)=>`<option value="${i+1}" ${atlasState.family===String(i+1)?'selected':''}>${v}</option>`).join('')}</select><select id="atlas-rank" aria-label="地图阶级筛选"><option value="">全部阶级</option>${RANK_ORDER.map(v=>`<option ${atlasState.rank===v?'selected':''}>${v}</option>`).join('')}</select></div><div id="atlas-search-scope"></div><div id="atlas-roster"></div></aside></div><details class="atlas-source"><summary>地图依据</summary><p>${ATLAS.precision}。色块表示方向范围；洞窟标记表示地点入口，不代表洞内刷怪坐标。未细分范围的记录只高亮整个世界。</p>${ATLAS.sources.map(s=>`<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.label} ↗</a>`).join(' · ')}</details>`;updateAtlas();bindAtlasGestures();}
+function travelerPanel(){
+ const info=ATLAS.travelers;
+ if(!info)return '';
+ const spots=info.spots.map(([zone,label],i)=>zone
+  ? `<li><button type="button" class="link-button" data-zone="${zone}">${esc(label)}</button></li>`
+  : `<li>${esc(label)}</li>`).join('');
+ const teams=info.teams.map((team,i)=>`<li><strong>组合 ${i+1}</strong><div>${team.map(id=>`<button type="button" class="btn small" data-monster="${id}">${esc(name(byId.get(id)))}</button>`).join('')}</div></li>`).join('');
+ return `<details class="traveler-panel"><summary>旅行者位置与队伍</summary><h3>巡查地点</h3><ol>${spots}</ol><a href="${info.map}" target="_blank" rel="noopener noreferrer">查看游戏地图红点 ↗</a> · <a href="https://jippe-game.com/dqm2sp/master-marathon/" target="_blank" rel="noopener noreferrer">巡查路线原图 ↗</a><details><summary>本世界可能遇到的 10 组队伍</summary><ol class="traveler-teams">${teams}</ol></details></details>`;
+}
+function travelerPins(){
+ const spots=ATLAS.travelers?.spots||[];
+ const zones=[...new Set(spots.map(([id])=>id).filter(Boolean))];
+ return zones.map(id=>{
+  const land=ATLAS.landmarks.find(l=>l.id===id);
+  const labels=spots.filter(([zone])=>zone===id).map(([,label])=>label).join('、');
+  return `<g class="traveler-pin" data-traveler-zone="${id}" tabindex="0" role="button" aria-label="旅行者：${esc(labels)}" transform="translate(${land.x+21} ${land.y-21})"><title>${esc(labels)}</title><circle r="15" fill="#883925" stroke="white" stroke-width="2"/><text text-anchor="middle" y="6" fill="white" font-size="17">旅</text></g>`;
+ }).join('');
+}
+function openTravelerPin(e){
+ const pin=e.target.closest('[data-traveler-zone]');
+ if(!pin || (e.type==='keydown'&&!['Enter',' '].includes(e.key)))return;
+ e.preventDefault();
+ const panel=document.querySelector('.traveler-panel');
+ panel.open=true;
+ const button=panel.querySelector('[data-zone="'+pin.dataset.travelerZone+'"]');
+ button?.focus();
+}
+document.addEventListener('click',openTravelerPin);
+document.addEventListener('keydown',openTravelerPin);
+function renderInteractiveAtlas(){if(mapWorld&&mapWorld!==ATLAS.world)switchAtlas(mapWorld);mapWorld=ATLAS.world;$('#main').innerHTML=`<div class="atlas-heading"><div><h1>地图找怪</h1><span>${esc(ATLAS.world)}</span></div><select id="interactive-world" aria-label="切换世界">${mapWorlds().map(w=>`<option ${w===ATLAS.world?'selected':''}>${esc(w)}</option>`).join('')}</select></div>${travelerPanel()}<div class="interactive-atlas"><section class="map-workspace" aria-label="${esc(ATLAS.world)}交互地图"><div class="atlas-place-bar"><select id="atlas-place" aria-label="选择地点"><option value="">世界全览</option>${atlasCurrentPlaces().map(p=>`<option value="${p.id}" ${ATLAS.zones.find(z=>z.id===atlasState.zone)?.map===p.id?'selected':''}>${esc(p.name)} · ${p.entries.length} 条记录</option>`).join('')}</select><span>${atlasCurrentPlaces().length} 个地点</span></div><div class="map-topline"><span id="atlas-status" aria-live="polite"></span><button class="link-button" data-atlas-clear>世界全览</button></div><div class="map-canvas"><svg id="interactive-map" viewBox="${Object.values(atlasState.view).join(' ')}" role="group" aria-label="${esc(ATLAS.world)}，可拖动和缩放" tabindex="0">${atlasTerrain()}<g id="atlas-overlay">${atlasOverlay()}</g><g id="atlas-travelers">${travelerPins()}</g><g id="atlas-pins">${atlasPins()}</g></svg><div class="map-zoom"><button data-atlas-zoom="in" aria-label="放大地图">＋</button><button data-atlas-zoom="out" aria-label="缩小地图">−</button><button data-atlas-fit aria-label="定位当前怪物">◎</button></div><span class="map-scale-note">${ATLAS.layout==='diagram'?'区域导航 · 非地理比例':'中文方位示意 · 非等比例'}</span></div><div id="atlas-selection" aria-live="polite"></div></section><aside class="map-roster"><div class="map-roster-heading"><h2 id="atlas-list-title">寻找怪物</h2><span id="atlas-count"></span></div><label class="search"><span aria-hidden="true">⌕</span><input id="atlas-monster-search" type="search" aria-label="地图怪物搜索" placeholder="搜全部世界的怪物 / 编号" value="${esc(atlasState.q)}"></label><div class="map-roster-filters"><select id="atlas-family" aria-label="地图系别筛选"><option value="">全部系别</option>${D.families.slice(1).map((v,i)=>`<option value="${i+1}" ${atlasState.family===String(i+1)?'selected':''}>${v}</option>`).join('')}</select><select id="atlas-rank" aria-label="地图阶级筛选"><option value="">全部阶级</option>${RANK_ORDER.map(v=>`<option ${atlasState.rank===v?'selected':''}>${v}</option>`).join('')}</select></div><div id="atlas-search-scope"></div><div id="atlas-roster"></div></aside></div><details class="atlas-source"><summary>地图依据</summary><p>${ATLAS.precision}。色块表示方向范围；洞窟标记表示地点入口，不代表洞内刷怪坐标。未细分范围的记录只高亮整个世界。</p>${ATLAS.sources.map(s=>`<a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.label} ↗</a>`).join(' · ')}</details>`;updateAtlas();bindAtlasGestures();}
 function updateAtlas(){const placeSelect=$('#atlas-place');if(placeSelect)placeSelect.value=atlasState.focusMap||ATLAS.zones.find(z=>z.id===atlasState.zone)?.map||'';const hits=atlasState.monster?atlasLocations(atlasState.monster):[];const m=byId.get(atlasState.monster),z=ATLAS.zones.find(z=>z.id===atlasState.zone);$('#atlas-overlay').innerHTML=atlasOverlay();$('#atlas-pins').innerHTML=atlasPins();$('#atlas-status').textContent=m?name(m)+' · '+(focusedHits()[0]?.mapName||''):z?z.label:'点怪物，查看位置';$('#atlas-selection').innerHTML=m?`<div class="atlas-selected-monster">${image(m)}<div><strong>${esc(name(m))}</strong><small>${D.families[m.family]} · ${m.rank}</small></div><button class="btn small" data-monster="${m.id}">合成材料</button></div>${atlasRouteDetails(m)}${atlasOtherWorldButtons(m.id)}<div class="atlas-location-list">${hits.map((h,i)=>`<button class="atlas-location" aria-pressed="${h.map===atlasState.focusMap}" data-atlas-location="${i}"><strong>${h.disputed?'SP 出没存疑':h.spScope?h.spScope:h.precision==='world'?'仅确认世界':h.precision==='entrance'?'地点内':'出没范围'} · ${esc(h.mapName)}</strong><span>${esc([h.description,h.candidateSpot?'先查容器：'+h.candidateSpot:null,h.searchHint,...encounterSearchNotes(h).filter(n=>!h.legacyAreas||!n.startsWith('3DS'))].filter(Boolean).join(" · "))}</span><small>${esc(h.condition)}</small></button>`).join('')}</div>`:z?`<div class="atlas-region-caption"><strong>${esc(z.label)}</strong><span>${z.precision==='entrance'?'地点内记录，尚未细分楼层':z.id==='field'?'此列表仅收录尚未细分野外范围的记录':'已收录的区域记录'}</span><button class="link-button" data-atlas-clear>全部地点</button></div>`:'<div class="atlas-quick"><span>试着找</span>'+AC.zoneMonsters(ATLAS,D.maps,'').sort((a,b)=>byId.get(a).no-byId.get(b).no).slice(0,3).map(id=>`<button data-atlas-monster="${id}">${image(byId.get(id))}${esc(name(byId.get(id)))}</button>`).join('')+'</div>';renderAtlasRoster();}
 function renderAtlasRoster(){const across=!!atlasState.q.trim(),allowed=new Set(across?D.maps.flatMap(p=>p.entries.map(e=>e.monster)):AC.zoneMonsters(ATLAS,D.maps,atlasState.zone)),list=C.filterCatalog(D.monsters,{q:atlasState.q,family:atlasState.family,rank:atlasState.rank},save).filter(m=>allowed.has(m.id)).sort((a,b)=>a.no-b.no);$('#atlas-count').textContent=list.length+' 种';$('#atlas-search-scope').textContent=across?'全部世界的搜索结果':'';$('#atlas-list-title').textContent=across?'搜索结果':atlasState.zone?(ATLAS.zones.find(z=>z.id===atlasState.zone)?.label||'此区域'):'寻找怪物';$('#atlas-roster').innerHTML=list.map(m=>{const hits=atlasLocations(m.id),detail=hits.find(h=>h.precision!=='world'),worlds=AC.monsterWorlds(ATLAS_BOOK,D.maps,m.id);return `<button class="atlas-roster-item ${atlasState.monster===m.id?'selected':''}" data-atlas-monster="${m.id}" aria-pressed="${atlasState.monster===m.id}" aria-label="在地图定位${esc(name(m))}">${image(m)}<span><strong>${esc(name(m))}</strong><small>${D.families[m.family]} · ${m.rank} · ${across?esc(worlds.join(' / ')):detail?esc(detail.mapName):esc(ATLAS.world+'野外')}</small></span><span class="atlas-locate">⌖</span></button>`}).join('')||'<div class="map-empty">'+(atlasState.q||atlasState.family||atlasState.rank?'暂无匹配记录':'此地点未收录野外怪物')+'<button class="link-button" data-atlas-reset-filters>清空筛选</button></div>';}
 function setAtlasView(v){atlasState.view=AC.clampView(ATLAS,v);$('#interactive-map')?.setAttribute('viewBox',Object.values(atlasState.view).join(' '));}
