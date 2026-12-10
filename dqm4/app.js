@@ -1,0 +1,286 @@
+"use strict";
+
+const $ = (selector) => document.querySelector(selector);
+const byId = new Map(catalogue.map((monster) => [monster.id, monster]));
+const source = "https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/monsters/";
+const storageKey = "dqm4-handbook-v1";
+let saved = { targets: [], stock: {}, steps: {} };
+try {
+  saved = { ...saved, ...JSON.parse(localStorage.getItem(storageKey)) };
+} catch {}
+let family = "";
+let limit = 36;
+let currentArea;
+
+function save() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+  } catch {}
+}
+
+function el(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function button(text, action) {
+  const element = el("button", text);
+  element.type = "button";
+  element.addEventListener("click", action);
+  return element;
+}
+
+function option(text, value = text) {
+  const element = el("option", text);
+  element.value = value;
+  return element;
+}
+
+function switchPage(page) {
+  for (const section of document.querySelectorAll("main > section")) {
+    section.hidden = section.id !== page;
+  }
+  for (const tab of document.querySelectorAll("nav button")) {
+    tab.setAttribute("aria-pressed", tab.dataset.page === page);
+  }
+  if (page === "plan") renderPlan();
+}
+
+function monsterButton(id, text) {
+  return button(text || byId.get(id).name, () => openMonster(id));
+}
+
+function card(monster, annotation) {
+  const element = monsterButton(monster.id);
+  element.replaceChildren(el("span", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
+    el("strong", monster.name));
+  if (annotation) element.append(el("span", annotation, "meta"));
+  return element;
+}
+
+function renderDex() {
+  const query = $("#query").value.normalize("NFKC").trim().toLowerCase().replace(/^no\.?\s*/, "");
+  const rank = $("#rank").value;
+  const filtered = catalogue.filter((m) => (!family || m.family === family) &&
+    (!rank || m.rank === rank) && (m.name.toLowerCase().includes(query) || m.no.includes(query)));
+  $("#count").textContent = `${filtered.length} 种怪物`;
+  $("#results").replaceChildren(...filtered.slice(0, limit).map((m) => card(m)));
+  $("#more").hidden = filtered.length <= limit;
+  for (const filter of $("#families").children) {
+    filter.setAttribute("aria-pressed", filter.dataset.family === family);
+  }
+}
+
+const regions = new Map();
+for (const monster of catalogue) {
+  for (const place of monster.locations) {
+    const region = place.region || "其他地点";
+    if (!regions.has(region)) regions.set(region, new Map());
+    const areas = regions.get(region);
+    if (!areas.has(place.area)) areas.set(place.area, []);
+    areas.get(place.area).push({ monster, when: place.when });
+  }
+}
+
+function renderMap() {
+  const selected = regions.get($("#region").value);
+  currentArea = selected.has(currentArea) ? currentArea : selected.keys().next().value;
+  $("#areas").replaceChildren(...Array.from(selected, ([area, entries]) => {
+    const chip = button(`${area} · ${entries.length}`, () => {
+      currentArea = area;
+      renderMap();
+    });
+    chip.setAttribute("aria-pressed", currentArea === area);
+    return chip;
+  }));
+  $("#area-title").textContent = currentArea;
+  $("#spawns").replaceChildren(...selected.get(currentArea).map(({ monster, when }) => card(monster, when)));
+}
+
+function goToPlace(place) {
+  $("#detail").close();
+  $("#region").value = place.region || "其他地点";
+  currentArea = place.area;
+  switchPage("map");
+  renderMap();
+}
+
+function section(title, open = false) {
+  const element = el("details");
+  element.open = open;
+  element.append(el("summary", title));
+  return element;
+}
+
+function recipeLine(recipe) {
+  const line = el("p");
+  if (!recipe.parents) {
+    line.textContent = recipe.text;
+    return line;
+  }
+  if (recipe.kind === "4") line.append("四只祖代，先分两组配种", el("br"), "（");
+  recipe.parents.forEach((id, index) => {
+    if (index) line.append(recipe.kind === "4" && index === 2 ? "） × （" : " × ");
+    line.append(monsterButton(id));
+  });
+  if (recipe.kind === "4") line.append("）");
+  if (recipe.condition) line.append(" ", recipe.condition);
+  return line;
+}
+
+const preferredRecipe = (monster) => monster.recipes.find((recipe) => recipe.parents && !recipe.condition)
+  || monster.recipes.find((recipe) => recipe.parents);
+
+function tree(id, path = []) {
+  const monster = byId.get(id);
+  const item = el("li");
+  item.append(monsterButton(id));
+  const recipe = preferredRecipe(monster);
+  if (path.includes(id)) item.append(" · 路线回环");
+  else if (monster.locations.length && path.length) item.append(` · 可抓：${monster.locations[0].area}`);
+  else if (recipe) {
+    if (recipe.condition) item.append(" · ", recipe.condition);
+    const branches = section(recipe.kind === "4" ? "展开四只祖代" : "展开亲代", path.length === 0);
+    branches.addEventListener("toggle", () => {
+      if (!branches.open || branches.children.length > 1) return;
+      const groups = recipe.kind === "4" ? [recipe.parents.slice(0, 2), recipe.parents.slice(2)] : [recipe.parents];
+      groups.forEach((group, index) => {
+        if (groups.length > 1) branches.append(el("p", `第 ${index + 1} 组`));
+        const list = el("ul");
+        list.append(...group.map((parent) => tree(parent, [...path, id])));
+        branches.append(list);
+      });
+    });
+    item.append(branches);
+  } else item.append(" · 查入手方式");
+  return item;
+}
+
+function openMonster(id) {
+  const monster = byId.get(id);
+  const dialog = $("#detail");
+  const head = el("div", "", "detail-head");
+  const title = el("h2", monster.name);
+  title.id = "monster-name";
+  head.append(title, button("关闭", () => dialog.close()));
+  const actions = el("div", "", "actions");
+  const add = button(saved.targets.includes(id) ? "查看配种清单" : "加入目标", () => {
+    if (!saved.targets.includes(id)) saved.targets.push(id);
+    save();
+    dialog.close();
+    switchPage("plan");
+  });
+  const inventory = el("label", "持有 ");
+  inventory.append(stockInput(id, false));
+  actions.append(add, inventory);
+  const method = section("怎么配种", true);
+  method.append(...monster.recipes.map(recipeLine));
+  if (!monster.recipes.length) method.append(el("p", "资料索引暂无配方。"));
+  const locations = section("入手地点", !monster.recipes.length);
+  for (const place of monster.locations) {
+    const line = el("p");
+    line.append(button([place.region, place.area].filter(Boolean).join(" · "), () => goToPlace(place)), ` ${place.when}`);
+    locations.append(line);
+  }
+  for (const note of monster.notes) locations.append(el("p", note));
+  if (!monster.locations.length && !monster.notes.length) locations.append(el("p", "暂无已列出的野外点位。"));
+  const route = section("配种树");
+  if (preferredRecipe(monster)) {
+    const list = el("ul");
+    list.append(tree(id));
+    route.append(list);
+  } else route.append(el("p", "暂无可展开的指定亲代。"));
+  const sourceLink = el("a", "查看资料来源、技能与抗性");
+  sourceLink.href = source + id;
+  $("#detail-body").replaceChildren(head, el("div", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
+    actions, method, route, locations, sourceLink);
+  dialog.scrollTop = 0;
+  if (!dialog.open) dialog.showModal();
+}
+
+function missingMaterials() {
+  const available = { ...saved.stock };
+  const missing = new Map();
+  function allocate(id, path = []) {
+    if (available[id] > 0) {
+      available[id]--;
+      return;
+    }
+    const monster = byId.get(id);
+    const recipe = preferredRecipe(monster);
+    if (recipe && !monster.locations.length && !path.includes(id)) {
+      for (const parent of recipe.parents) allocate(parent, [...path, id]);
+    } else missing.set(id, (missing.get(id) || 0) + 1);
+  }
+  for (const target of saved.targets) allocate(target);
+  return missing;
+}
+
+function stockInput(id, refresh = true) {
+  const quantity = el("input");
+  quantity.type = "number";
+  quantity.min = "0";
+  quantity.max = "999";
+  quantity.value = saved.stock[id] || 0;
+  quantity.setAttribute("aria-label", `${byId.get(id).name}持有数量`);
+  quantity.addEventListener("change", () => {
+    saved.stock[id] = Math.min(999, Math.max(0, Math.trunc(Number(quantity.value) || 0)));
+    save();
+    if (refresh) renderPlan();
+  });
+  return quantity;
+}
+
+function renderPlan() {
+  const targets = saved.targets.map((id) => {
+    const row = el("div", "", "line");
+    row.append(monsterButton(id), button("移除", () => {
+      saved.targets = saved.targets.filter((target) => target !== id);
+      save();
+      renderPlan();
+    }));
+    return row;
+  });
+  $("#targets").replaceChildren(...(targets.length ? targets : [el("p", "还没有目标。")]));
+  const missing = missingMaterials();
+  const ids = new Set([...missing.keys(), ...Object.keys(saved.stock).filter((id) => saved.stock[id] && byId.has(id))]);
+  $("#materials").replaceChildren(el("p", "按清单顺序扣除持有数量。可抓的先列为抓捕素材，其余按第一条指定亲代路线展开。", "muted"),
+    ...Array.from(ids, (id) => {
+      const row = el("div", "", "line");
+      const location = byId.get(id).locations[0];
+      row.append(monsterButton(id), el("span", `缺 ${missing.get(id) || 0}${location ? " · " + location.area : ""}`), stockInput(id));
+      return row;
+    }));
+  if (saved.targets.length && !missing.size) $("#materials").append(el("p", "素材已齐。"));
+}
+
+for (const tab of document.querySelectorAll("nav button")) {
+  tab.addEventListener("click", () => switchPage(tab.dataset.page));
+}
+for (const entry of ["", ...new Set(catalogue.map((m) => m.family))]) {
+  const filter = button(entry || "全部系别", () => {
+    family = entry;
+    limit = 36;
+    renderDex();
+  });
+  filter.dataset.family = entry;
+  $("#families").append(filter);
+}
+for (const rank of [...new Set(catalogue.map((m) => m.rank))].sort()) $("#rank").append(option(rank));
+for (const region of regions.keys()) $("#region").append(option(region));
+$("#region").addEventListener("change", renderMap);
+$("#query").addEventListener("input", () => { limit = 36; renderDex(); });
+$("#rank").addEventListener("change", () => { limit = 36; renderDex(); });
+$("#more").addEventListener("click", () => { limit += 36; renderDex(); });
+for (const step of document.querySelectorAll("[data-step]")) {
+  step.checked = !!saved.steps[step.dataset.step];
+  step.addEventListener("change", () => {
+    saved.steps[step.dataset.step] = step.checked;
+    save();
+  });
+}
+switchPage("dex");
+renderDex();
+renderMap();

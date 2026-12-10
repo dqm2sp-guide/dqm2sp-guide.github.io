@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DQM4 中文攻略手册</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="catalog.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast"><p>勇者斗恶龙怪物仙境4</p><h1>中文攻略手册 <small>Beta</small></h1></div>
+  <nav class="wrap" aria-label="手册导航">
+    <button data-page="dex">怪物图鉴</button><button data-page="map">地图找怪</button>
+    <button data-page="plan">配种清单</button><button data-page="story">剧情攻略</button>
+  </nav>
+</header>
+<main class="wrap">
+  <section id="dex">
+    <div id="families" class="families" aria-label="怪物系别"></div>
+    <div class="filters">
+      <input id="query" type="search" placeholder="搜索怪物名或编号" aria-label="搜索怪物名或编号">
+      <select id="rank" aria-label="阶级"><option value="">全部阶级</option></select>
+    </div>
+    <p id="count" class="muted" aria-live="polite"></p>
+    <div id="results" class="cards"></div>
+    <button id="more">加载更多</button>
+  </section>
+  <section id="map" hidden>
+    <h2>按地区找怪</h2>
+    <p class="muted">区域示意 · 点地点查看出没怪物</p>
+    <div class="filters"><select id="region" aria-label="地区"></select></div>
+    <div id="areas" class="zones"></div>
+    <h3 id="area-title"></h3>
+    <div id="spawns" class="cards"></div>
+  </section>
+  <section id="plan" hidden>
+    <h2>配种清单</h2>
+    <p class="muted">在怪物详情里点「加入目标」。持有数量和目标保存在当前浏览器。</p>
+    <div id="targets"></div>
+    <h3>还缺的素材</h3>
+    <div id="materials"></div>
+  </section>
+  <section id="story" hidden>
+    <h2>枯木地区 · 开荒路线</h2>
+    <div class="story-list">
+      <label><input type="checkbox" data-step="start"> 从枯木镇出发，在干巴荒野补齐队伍。</label>
+      <label><input type="checkbox" data-step="shrine"> 去枯木地区东北侧的沉默祠堂，赢下唐古昂共斗。</label>
+      <label><input type="checkbox" data-step="arena"> 返回枯木镇，拿下斗技场 G 组。</label>
+      <label><input type="checkbox" data-step="breed"> 推进怪物爷爷事件，解锁配种。亲代各练到 10 级即可配种。</label>
+    </div>
+    <p><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/articles/story-walkthrough">后续章节流程</a></p>
+  </section>
+</main>
+<dialog id="detail" aria-labelledby="monster-name"><div id="detail-body"></div></dialog>
+<footer class="wrap"><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/monsters">图鉴资料来源</a> · <a href="https://dqm2sp-guide.github.io/">DQM2 SP 手册</a></footer>
+</body>
+</html>
