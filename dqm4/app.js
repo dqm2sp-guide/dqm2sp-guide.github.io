@@ -2,6 +2,22 @@
 
 const $ = (selector) => document.querySelector(selector);
 const byId = new Map(catalogue.map((monster) => [monster.id, monster]));
+const detailsById = typeof monsterDetails === "undefined" ? {} : monsterDetails;
+const childrenByParent = new Map();
+for (const monster of catalogue) {
+  for (const recipe of monster.recipes) {
+    for (const parent of new Set(recipe.parents)) {
+      if (!childrenByParent.has(parent)) childrenByParent.set(parent, new Set());
+      childrenByParent.get(parent).add(monster.id);
+    }
+  }
+}
+const searchable = new Map(catalogue.map((monster) => {
+  const detail = detailsById[monster.id];
+  return [monster.id, [monster.name, monster.no, detail?.talent,
+    ...detail?.traits.map(([name]) => name) || [],
+    ...detail?.abilities.map(([, name]) => name) || []].join(" ").normalize("NFKC").toLowerCase()];
+}));
 const source = "https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/monsters/";
 const storageKey = "dqm4-handbook-v1";
 let saved = { targets: [], stock: {}, steps: {} };
@@ -52,11 +68,26 @@ function monsterButton(id, text) {
   return button(text || byId.get(id).name, () => openMonster(id));
 }
 
+function portrait(monster, eager = false) {
+  const frame = el("span", "", "portrait");
+  if (monster.image) {
+    const image = el("img");
+    image.alt = "";
+    image.loading = eager ? "eager" : "lazy";
+    image.decoding = "async";
+    image.addEventListener("error", () => image.remove(), { once: true });
+    image.src = monster.image;
+    frame.append(image);
+  }
+  return frame;
+}
+
 function card(monster, annotation) {
   const element = monsterButton(monster.id);
-  element.replaceChildren(el("span", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
-    el("strong", monster.name));
-  if (annotation) element.append(el("span", annotation, "meta"));
+  const info = el("span", "", "card-info");
+  info.append(el("strong", monster.name), el("span", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"));
+  if (annotation) info.append(el("span", annotation, "meta"));
+  element.replaceChildren(portrait(monster), info);
   return element;
 }
 
@@ -64,7 +95,7 @@ function renderDex() {
   const query = $("#query").value.normalize("NFKC").trim().toLowerCase().replace(/^no\.?\s*/, "");
   const rank = $("#rank").value;
   const filtered = catalogue.filter((m) => (!family || m.family === family) &&
-    (!rank || m.rank === rank) && (m.name.toLowerCase().includes(query) || m.no.includes(query)));
+    (!rank || m.rank === rank) && searchable.get(m.id).includes(query));
   $("#count").textContent = `${filtered.length} 种怪物`;
   $("#results").replaceChildren(...filtered.slice(0, limit).map((m) => card(m)));
   $("#more").hidden = filtered.length <= limit;
@@ -164,7 +195,9 @@ function openMonster(id) {
   const head = el("div", "", "detail-head");
   const title = el("h2", monster.name);
   title.id = "monster-name";
-  head.append(title, button("关闭", () => dialog.close()));
+  const identity = el("div", "", "identity");
+  identity.append(portrait(monster, true), title);
+  head.append(identity, button("关闭", () => dialog.close()));
   const actions = el("div", "", "actions");
   const add = button(saved.targets.includes(id) ? "查看配种清单" : "加入目标", () => {
     if (!saved.targets.includes(id)) saved.targets.push(id);
@@ -192,12 +225,54 @@ function openMonster(id) {
     list.append(tree(id));
     route.append(list);
   } else route.append(el("p", "暂无可展开的指定亲代。"));
-  const sourceLink = el("a", "查看资料来源、技能与抗性");
+  const children = section("能配出什么");
+  const usedBy = childrenByParent.get(id);
+  if (usedBy?.size) {
+    const choices = el("div", "", "actions");
+    choices.append(...Array.from(usedBy, (child) => monsterButton(child)));
+    children.append(choices);
+  } else children.append(el("p", "目前没有可确认的指定亲代记录。"));
+  const sourceLink = el("a", "查看原始资料");
   sourceLink.href = source + id;
   $("#detail-body").replaceChildren(head, el("div", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
-    actions, method, route, locations, sourceLink);
+    actions, method, route, children, locations, ...combatSections(detailsById[id]), sourceLink);
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
+}
+
+function combatSections(detail) {
+  const traits = section("特性");
+  const skills = section("技能与所需点数");
+  const resistance = section("弱点与抗性");
+  if (detail?.traits.length) {
+    const list = el("ul");
+    for (const [name, size, level] of detail.traits) list.append(el("li", `${name} · ${size} · ${level}`));
+    traits.append(list);
+  } else traits.append(el("p", "暂无已收录特性。"));
+  if (detail?.talent) {
+    skills.append(el("p", detail.talent));
+    const list = el("ul");
+    for (const [points, name] of detail.abilities) list.append(el("li", `${points} SP · ${name}`));
+    skills.append(list);
+  } else skills.append(el("p", "暂无已收录技能。"));
+  const sizes = Object.keys(detail?.resistances || {});
+  if (sizes.length) {
+    const controls = el("div", "", "actions");
+    const result = el("ul");
+    function show(size) {
+      for (const control of controls.children) control.setAttribute("aria-pressed", control.dataset.size === size);
+      result.replaceChildren(...detail.resistances[size].map(([label, value, elements]) =>
+        el("li", `${label} ${value} · ${elements.join("、")}`)));
+    }
+    for (const size of sizes) {
+      const control = button(`${size} 体型`, () => show(size));
+      control.dataset.size = size;
+      controls.append(control);
+    }
+    resistance.append(controls, result);
+    show(sizes[0]);
+  } else resistance.append(el("p", "暂无已收录抗性。"));
+  return [traits, skills, resistance];
 }
 
 function missingMaterials() {

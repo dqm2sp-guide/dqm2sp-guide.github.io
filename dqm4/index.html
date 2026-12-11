@@ -6,6 +6,7 @@
 <title>DQM4 中文攻略手册</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="catalog.js"></script>
+<script defer src="details.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -20,7 +21,7 @@
   <section id="dex">
     <div id="families" class="families" aria-label="怪物系别"></div>
     <div class="filters">
-      <input id="query" type="search" placeholder="搜索怪物名或编号" aria-label="搜索怪物名或编号">
+      <input id="query" type="search" placeholder="搜索怪物、编号、技能或特性" aria-label="搜索怪物、编号、技能或特性">
       <select id="rank" aria-label="阶级"><option value="">全部阶级</option></select>
     </div>
     <p id="count" class="muted" aria-live="polite"></p>
@@ -43,14 +44,33 @@
     <div id="materials"></div>
   </section>
   <section id="story" hidden>
-    <h2>枯木地区 · 开荒路线</h2>
+    <h2>主线流程</h2>
+    <h3>枯木地区</h3>
     <div class="story-list">
       <label><input type="checkbox" data-step="start"> 从枯木镇出发，在干巴荒野补齐队伍。</label>
       <label><input type="checkbox" data-step="shrine"> 去枯木地区东北侧的沉默祠堂，赢下唐古昂共斗。</label>
       <label><input type="checkbox" data-step="arena"> 返回枯木镇，拿下斗技场 G 组。</label>
       <label><input type="checkbox" data-step="breed"> 推进怪物爷爷事件，解锁配种。亲代各练到 10 级即可配种。</label>
     </div>
-    <p><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/articles/story-walkthrough">后续章节流程</a></p>
+    <h3>原木地区</h3>
+    <div class="story-list">
+      <label><input type="checkbox" data-step="driftwood"> 推进盛夏海岸和沉船。原野驯服、饰品强化和驯服公园在本章开放。</label>
+      <label><input type="checkbox" data-step="arena-fe"> 完成本章的 F、E 组斗技场与共斗。</label>
+    </div>
+    <h3>大木地区</h3>
+    <div class="story-list"><label><input type="checkbox" data-step="bigwood"> 走彼岸竹林、紫电梯田和机关庭园，推进机关大宅与 D 组斗技场。</label></div>
+    <h3>树冰地区</h3>
+    <div class="story-list"><label><input type="checkbox" data-step="icewood"> 探索雪原与豪雪岳，推进灾祸之塔。上塔时留意每层开关，之后挑战 C 组。</label></div>
+    <h3>大树地区</h3>
+    <div class="story-list"><label><input type="checkbox" data-step="greattree"> 推进菠萝宫殿和丰收神殿，完成 B 组。</label></div>
+    <h3>魔界</h3>
+    <div class="story-list">
+      <label><input type="checkbox" data-step="demon-entry"> 回王座之间推进事件，完成沉默祠堂的古昂恶魔战和圣鸟之园事件。</label>
+      <label><input type="checkbox" data-step="demon-final"> 经愁叹魔巢上塔，完成邪黑鸟提佩尔及其第二形态的连续战。</label>
+    </div>
+    <h3>通关后</h3>
+    <div class="story-list"><label><input type="checkbox" data-step="postgame"> 开始「通往真正怪物大师之路」，继续挑战 A、S 组斗技场和共斗。</label></div>
+    <p><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/articles/story-walkthrough">各章详细流程与机关</a></p>
   </section>
 </main>
 <dialog id="detail" aria-labelledby="monster-name"><div id="detail-body"></div></dialog>
