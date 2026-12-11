@@ -4,34 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DQM4 中文攻略手册</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="sp2.css"><link rel="stylesheet" href="style.css">
 <script defer src="catalog.js"></script>
 <script defer src="details.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
-<header>
-  <div class="wrap mast"><p>勇者斗恶龙怪物仙境4</p><h1>中文攻略手册 <small>Beta</small></h1></div>
-  <nav class="wrap" aria-label="手册导航">
-    <button data-page="dex">怪物图鉴</button><button data-page="breed">配合查询</button><button data-page="map">地图找怪</button>
-    <button data-page="plan">配种清单</button><button data-page="story">剧情攻略</button>
-  </nav>
-</header>
-<main class="wrap">
-  <section id="dex">
-    <div id="families" class="families" aria-label="怪物系别"></div>
-    <div class="filters">
-      <input id="query" type="search" placeholder="搜索怪物、编号、技能或特性" aria-label="搜索怪物、编号、技能或特性">
-      <select id="rank" aria-label="阶级"><option value="">全部阶级</option></select>
-    </div>
-    <p id="count" class="muted" aria-live="polite"></p>
-    <div id="results" class="cards"></div>
-    <div class="pager"><button id="prev">上一页</button><span id="page-count"></span><button id="next">下一页</button></div>
+<div class="layout"><aside class="sidebar"><div class="brand"><div class="brand-mark">怪</div><div><strong>怪兽配合手册</strong><small>DQM4 · BETA</small></div></div><nav class="nav" aria-label="主导航"><button data-page="dex"><span class="symbol">▦</span><span>怪物图鉴</span></button><button data-page="breed"><span class="symbol">⑂</span><span>配合查询</span></button><button data-page="map"><span class="symbol">⌖</span><span>地图找怪</span></button><button data-page="story"><span class="symbol">☷</span><span>冒险攻略</span></button><button data-page="plan"><span class="symbol">☆</span><span>我的收藏</span></button></nav></aside><div class="workspace"><nav class="game-switch" aria-label="游戏版本"><a href="../">DQM2 SP</a><a href="./" aria-current="page">DQM4</a></nav><header class="topbar"><div class="crumb"><b>DQM4 手册</b><span class="release-badge">Beta 测试版</span></div><div class="progress"><span>图鉴 <strong>580</strong></span><span>拥有 <strong id="owned-total"></strong></span><span>收藏 <strong id="fav-total"></strong></span></div></header><main class="content"><section id="dex"><div class="catalog-heading"><h1>怪物图鉴</h1><span class="catalog-total">580 种</span><button id="goto-pair" class="link-button">两只配合</button></div><div class="catalog-search-row"><label class="search"><span class="glass">⌕</span><input id="query" type="search" placeholder="怪物名、技能、特性或编号" aria-label="搜索怪物"></label><button class="filter-toggle" id="advanced-toggle" aria-expanded="false">更多筛选</button></div><section class="catalog-filter-panel"><label class="facet-mode"><input id="multi" type="checkbox"> 同一栏可多选</label><div class="facet-row"><span class="facet-label">系别</span><div class="facet-choices" id="families"></div></div><div class="facet-row"><span class="facet-label">阶级</span><div class="facet-choices" id="ranks"></div></div><label hidden id="extra"><input type="checkbox" id="wild"> 有野外出没记录</label></section><div class="results-bar"><span id="count"></span><span>合成材料</span></div><div id="results" class="catalog"></div>
+    <div class="pagination"><button class="btn small" id="prev">上一页</button><span id="page-count"></span><button class="btn small" id="next">下一页</button></div>
   </section>
   <section id="breed" hidden>
     <h2>双亲试配</h2>
     <div class="parents"><label>亲代一<select id="parent-a"></select></label><label>亲代二<select id="parent-b"></select></label></div>
-    <p id="pair-status" aria-live="polite"></p><div id="pair-results" class="cards"></div>
+    <p id="pair-status" aria-live="polite"></p><div id="pair-results" class="catalog"></div>
   </section>
   <section id="map" hidden>
     <h2>按地区找怪</h2>
@@ -39,7 +24,7 @@
     <div class="filters"><select id="region" aria-label="地区"></select></div>
     <div id="areas" class="zones"></div>
     <h3 id="area-title"></h3>
-    <div id="spawns" class="cards"></div>
+    <div id="spawns" class="catalog"></div>
   </section>
   <section id="plan" hidden>
     <h2>配种清单</h2>
@@ -77,8 +62,8 @@
     <div class="story-list"><label><input type="checkbox" data-step="postgame"> 开始「通往真正怪物大师之路」，继续挑战 A、S 组斗技场和共斗。</label></div>
     <p><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/articles/story-walkthrough">各章详细流程与机关</a></p>
   </section>
-</main>
-<dialog id="detail" aria-labelledby="monster-name"><div id="detail-body"></div></dialog>
-<footer class="wrap"><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/monsters">图鉴资料来源</a> · <a href="https://dqm2sp-guide.github.io/">DQM2 SP 手册</a></footer>
+</main></div></div>
+<dialog class="detail" id="detail" aria-labelledby="monster-name"><div id="detail-body"></div></dialog>
+<footer class="sources"><a href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/monsters">图鉴资料来源</a> · <a href="https://dqm2sp-guide.github.io/">DQM2 SP 手册</a></footer>
 </body>
 </html>

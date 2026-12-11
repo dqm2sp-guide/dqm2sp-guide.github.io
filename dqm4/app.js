@@ -24,13 +24,25 @@ let saved = { targets: [], stock: {}, steps: {} };
 try {
   saved = { ...saved, ...JSON.parse(localStorage.getItem(storageKey)) };
 } catch {}
-let family = "";
+const families = new Set();
+const ranks = new Set();
 let pageNumber = 1;
 let mapTarget;
 let trail = [];
 let currentArea;
 
+function paintStar(star) {
+  const active=saved.targets.includes(star.dataset.star);
+  star.textContent=active?"★":"☆"; star.classList.toggle("on",active);
+  star.setAttribute("aria-pressed",active); star.setAttribute("aria-label",(active?"取消收藏":"收藏")+byId.get(star.dataset.star).name);
+}
+function syncStars() {
+  document.querySelectorAll("[data-star]").forEach(paintStar);
+  $("#fav-total").textContent=saved.targets.length;
+  $("#owned-total").textContent=Object.values(saved.stock).reduce((sum,n)=>sum+n,0);
+}
 function save() {
+  syncStars();
   try {
     localStorage.setItem(storageKey, JSON.stringify(saved));
   } catch {}
@@ -62,6 +74,7 @@ function switchPage(page) {
   }
   for (const tab of document.querySelectorAll("nav button")) {
     tab.setAttribute("aria-pressed", tab.dataset.page === page);
+    tab.classList.toggle("active", tab.dataset.page === page);
   }
   if (page === "plan") renderPlan();
 }
@@ -85,28 +98,37 @@ function portrait(monster, eager = false) {
 }
 
 function card(monster, annotation) {
-  const element = monsterButton(monster.id);
-  const info = el("span", "", "card-info");
-  info.append(el("strong", monster.name), el("span", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"));
-  if (annotation) info.append(el("span", annotation, "meta"));
-  element.replaceChildren(portrait(monster), info);
+  const familyIndex = ["史莱姆系","龙系","自然系","魔兽系","物质系","恶魔系","僵尸系"].indexOf(monster.family)+1;
+  const element = el("article","","monster-card f-"+familyIndex);
+  const open = monsterButton(monster.id);
+  open.className = "monster-open";
+  const art = el("div","","card-art");
+  art.append(...portrait(monster).childNodes,el("span",monster.rank,"card-rank"+(["S","SS"].includes(monster.rank)?" high":"")),el("span","NO. "+monster.no,"card-no"));
+  const info = el("div","","card-body card-info");
+  info.append(el("h3",monster.name),el("div",monster.family,"card-meta"),el("span",annotation || "查看合成材料 →","card-cta"));
+  open.replaceChildren(art,info);
+  const star = button("", () => {
+    if (saved.targets.includes(monster.id)) saved.targets=saved.targets.filter(id=>id!==monster.id);
+    else saved.targets.push(monster.id);
+    save(); syncStars();
+  });
+  star.dataset.star=monster.id; star.className="fav";
+  paintStar(star); element.append(open,star);
   return element;
 }
 
 function renderDex() {
   const query = $("#query").value.normalize("NFKC").trim().toLowerCase().replace(/^no\.?\s*/, "");
-  const rank = $("#rank").value;
-  const filtered = catalogue.filter((m) => (!family || m.family === family) &&
-    (!rank || m.rank === rank) && searchable.get(m.id).includes(query));
+  
+  const filtered = catalogue.filter((m) => (!families.size || families.has(m.family)) &&
+    (!ranks.size || ranks.has(m.rank)) && (!$("#wild").checked || m.locations.length) && searchable.get(m.id).includes(query));
   $("#count").textContent = `${filtered.length} 种怪物`;
   $("#results").replaceChildren(...filtered.slice((pageNumber - 1) * 36, pageNumber * 36).map((m) => card(m)));
   const pages = Math.max(1, Math.ceil(filtered.length / 36));
   $("#page-count").textContent = pageNumber + " / " + pages;
   $("#prev").disabled = pageNumber === 1;
   $("#next").disabled = pageNumber >= pages;
-  for (const filter of $("#families").children) {
-    filter.setAttribute("aria-pressed", filter.dataset.family === family);
-  }
+
 }
 
 const regions = new Map();
@@ -262,8 +284,29 @@ function openMonster(id) {
   } else children.append(el("p", "目前没有可确认的指定亲代记录。"));
   const sourceLink = el("a", "查看原始资料");
   sourceLink.href = source + id;
-  $("#detail-body").replaceChildren(head, el("div", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
-    path, actions, method, children, route, locations, ...combatSections(detailsById[id]), sourceLink);
+  head.replaceChildren(button(trail.length>1?"← 上一步":"← 返回列表",()=> {
+    if(trail.length===1) dialog.close(); else { trail.pop(); openMonster(trail.at(-1)); }
+  }),el("span","怎么合成它","muted"),button("×",()=>dialog.close()));
+  head.lastChild.className="close"; head.lastChild.setAttribute("aria-label","关闭详情");
+  const scroll=el("div","","detail-scroll");
+  const profile=el("div","","profile");
+  const bio=el("div"); bio.append(el("span",monster.rank+" 级 · 图鉴 "+monster.no,"rank-pill"),title,el("div",monster.family,"sub"));
+  profile.append(portrait(monster,true),bio);
+  actions.className="profile-actions";add.className="btn";
+  inventory.className="counter";
+  const tabs=el("div","","tabs"); tabs.setAttribute("role","tablist");
+  const panel=el("div","","recipe-panel");panel.setAttribute("role","tabpanel");
+  const sections=[method,children,route,locations,...combatSections(detailsById[id])];
+  const names=["怎么合成它","它能合成什么","合成树","入手与位置","能力与特性","技能","抗性"];
+  const panes=sections.map(item=>Array.from(item.children).slice(1));
+  function selectTab(i) {
+    [...tabs.children].forEach((item,j)=>{item.classList.toggle("selected",i===j);item.setAttribute("aria-selected",i===j);});
+    panel.replaceChildren(...panes[i]);head.children[1].textContent=names[i];
+  }
+  names.forEach((name,i)=>{const t=button(name,()=>selectTab(i));t.setAttribute("role","tab");tabs.append(t);});
+  selectTab(0);
+  scroll.append(path,profile,actions,tabs,panel,sourceLink);
+  $("#detail-body").replaceChildren(head,scroll);
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
 }
@@ -392,20 +435,39 @@ renderPair();
 for (const tab of document.querySelectorAll("nav button")) {
   tab.addEventListener("click", () => switchPage(tab.dataset.page));
 }
-for (const entry of ["", ...new Set(catalogue.map((m) => m.family))]) {
-  const filter = button(entry || "全部系别", () => {
-    family = entry;
-    pageNumber = 1;
-    renderDex();
-  });
-  filter.dataset.family = entry;
-  $("#families").append(filter);
+function drawFacets() {
+  for (const [key, selected, container] of [["family",families,"#families"],["rank",ranks,"#ranks"]]) {
+    const values = [...new Set(catalogue.map(m => m[key]))];
+    if (key === "rank") values.sort((a,b)=> "GFEDCBASX".indexOf(a[0]) - "GFEDCBASX".indexOf(b[0]) || a.length-b.length);
+    $(container).replaceChildren(...["",...values].map(value => {
+      const chip = button(value || "全部", () => {
+        const wasActive = selected.has(value);
+        if (!$("#multi").checked || !value) selected.clear();
+        if (value && !wasActive) selected.add(value); else selected.delete(value);
+        pageNumber = 1; drawFacets(); renderDex();
+      });
+      chip.className = "facet-choice" + ((value ? selected.has(value) : !selected.size) ? " active" : "");
+      chip.setAttribute("aria-pressed",chip.classList.contains("active"));
+      chip.append(el("small",String(value ? catalogue.filter(m=>m[key]===value).length : catalogue.length)));
+      return chip;
+    }));
+  }
 }
-for (const rank of [...new Set(catalogue.map((m) => m.rank))].sort()) $("#rank").append(option(rank));
+drawFacets();
+$("#goto-pair").onclick = () => switchPage("breed");
+$("#multi").onchange = () => {
+  if (!$("#multi").checked) for (const set of [families,ranks]) for (const value of [...set].slice(1)) set.delete(value);
+  pageNumber=1; drawFacets(); renderDex();
+};
+$("#advanced-toggle").onclick = () => {
+  $("#extra").hidden = !$("#extra").hidden;
+  $("#advanced-toggle").setAttribute("aria-expanded", !$("#extra").hidden);
+};
+$("#wild").onchange = () => {pageNumber=1; renderDex();};
 for (const region of regions.keys()) $("#region").append(option(region));
 $("#region").addEventListener("change", renderMap);
 $("#query").addEventListener("input", () => { pageNumber = 1; renderDex(); });
-$("#rank").addEventListener("change", () => { pageNumber = 1; renderDex(); });
+
 for (const [selector, delta] of [["#prev", -1], ["#next", 1]]) {
   $(selector).addEventListener("click", () => {
     pageNumber += delta;
@@ -423,3 +485,5 @@ for (const step of document.querySelectorAll("[data-step]")) {
 switchPage("dex");
 renderDex();
 renderMap();
+
+syncStars();
