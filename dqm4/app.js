@@ -89,10 +89,24 @@ function switchPage(page) {
     tab.setAttribute("aria-pressed", tab.dataset.page === page);
     tab.classList.toggle("active", tab.dataset.page === page);
   }
+  window.scrollTo(0,0);
   if (page === "plan") renderPlan();
   if (page === "skills") renderSkillIndex();
 }
 
+function openSheet(dialog) {
+  let dock=dialog.querySelector(".sheet-dock");
+  if(!dock){
+    dock=el("div","","sheet-dock sidebar");
+    dialog.append(dock);
+    dock.addEventListener("click",event=>{
+      const tab=event.target.closest("[data-page]");
+      if(tab){dialog.close();switchPage(tab.dataset.page);}
+    });
+  }
+  dock.replaceChildren($(".layout > .sidebar .nav").cloneNode(true));
+  dialog.showModal();
+}
 function monsterImage(monster, eager = false) {
   const image = el("img");
   image.alt = monster.name;
@@ -322,6 +336,21 @@ function connectedRoute(target) {
   const root=el("ul");root.append(branch(target.id,[],0,"0"));materials();canvas.append(root,summary);return canvas;
 }
 
+function infoBlock(title) {
+  const box=el("section","","info-block");
+  box.append(el("h3",title));
+  return box;
+}
+function skillStep(points,name,effect) {
+  const row=el("div","","skill-node step-row");
+  const content=el("div");
+  content.append(el("strong",name));
+  const roles=abilityRoles[name];
+  if(roles?.length) content.append(el("small",roles.join("、"),"step-role"));
+  if(effect) content.append(el("p",effect));
+  row.append(el("span",points+" SP","step-cost"),content);
+  return row;
+}
 function monsterProfileSections(monster) {
   const data=monsterProfiles[monster.id] || {};
   const stats=section("能力上限");
@@ -333,20 +362,29 @@ function monsterProfileSections(monster) {
     for(const [name,value,rank,total] of data.stats){
       const row=body.insertRow();for(const text of [name,value,rank+" / "+total])row.append(el("td",String(text)));
     }
-    stats.append(table);
+    const block=infoBlock("基础能力与排名");block.append(table);stats.append(block);
   }else stats.append(el("p","资料页暂无能力上限排名。"));
   const builds=section("推荐培养");
   if(data.tier)builds.append(el("p","资料站评价 · "+data.tier));
   if(monster.id==="lucifus-eagle-of-death")builds.append(el("p","优先压制怕毒或即死的目标。敏捷配置争取先手；面对控制队，可换用下列 L 体型抗性配置。"));
   for(const [title,variant,rows] of data.builds||[]){
-    builds.append(el("h4",[title,variant].filter(Boolean).join(" · ")));
+    const block=infoBlock([title,variant].filter(Boolean).join(" · ") || "培养配置"); builds.append(block);
     for(const [label,value] of rows){
-      const line=el("p",label+"　");const group=skillByName.get(value);
+      const line=el("div","","info-pair");line.append(el("strong",label));const group=skillByName.get(value);
       if(group)line.append(button(value,()=>showSkill(group,()=>openMonster(monster.id))));
-      else line.append(value);builds.append(line);
+      else line.append(el("span",value));block.append(line);
     }
   }
   if(!data.builds?.length)builds.append(el("p","资料页暂无推荐技能组合。"));
+  for(const [heading,rows] of data.advice||[]){
+    const block=infoBlock(heading);builds.append(block);
+    for(const [name,effect] of rows){
+      const line=el("div","","info-pair");const item=itemDirectory.find(i=>i.name===name);
+      if(item)line.append(button(name,()=>{ $("#detail").close();switchPage("story");openReference("items",name); }));
+      else line.append(el("strong",name));
+      line.append(el("span",effect));block.append(line);
+    }
+  }
   return [stats,builds];
 }
 function openMonster(id) {
@@ -393,6 +431,11 @@ function openMonster(id) {
   }
   for (const note of monster.notes) locations.append(el("p", note));
   if (!monster.locations.length && !monster.notes.length) locations.append(el("p", "暂无已列出的野外点位。"));
+  const drops=itemDirectory.filter(i=>i.drops.includes(id));
+  if(drops.length){
+    locations.append(el("h4","掉落道具"));
+    for(const item of drops)locations.append(button(item.name,()=>{$("#detail").close();switchPage("story");openReference("items",item.name);}));
+  }
   const route = section("配种树");
   route.append(connectedRoute(monster));
   const children = section("能配出什么");
@@ -430,7 +473,7 @@ function openMonster(id) {
   scroll.append(path,profile,actions,tabs,panel,sourceLink);
   $("#detail-body").replaceChildren(head,scroll);
   dialog.scrollTop = 0;
-  if (!dialog.open) dialog.showModal();
+  if (!dialog.open) openSheet(dialog);
 }
 
 const skillByName = new Map(skillGroups.map(group => [group.name, group]));
@@ -470,70 +513,65 @@ function showSkill(group, back) {
   header.append(button("← 返回", back || (()=>dialog.close())),el("span","技能手册","muted"),button("×",()=>dialog.close()));
   const body = el("div","","detail-scroll");
   const title = el("h2",group.name); title.id="monster-name";
-  body.append(title,el("h3","技能养成"));
-  if (group.how) body.append(el("p",group.how));
+  body.append(title);
+  const training=infoBlock("养成条件");
+  if (group.how) { training.append(el("p",group.how));body.append(training); }
   const owners = group.owners.filter(id=>byId.has(id));
   if (owners.length) {
-    body.append(el("h4","初始持有者"));
+    const holders=infoBlock("初始持有者");body.append(holders);
     const list = el("div","","actions");
     for (const id of owners) {
       const chip = monsterButton(id);
       chip.addEventListener("click",()=>{trail=[];}, {capture:true});
       list.append(chip);
     }
-    body.append(list);
+    holders.append(list);
   }
   if (group.next.length) {
-    body.append(el("h4","可进化为"));
+    const evolution=infoBlock("可进化为");body.append(evolution);
     for (const name of group.next) {
       const next = skillByName.get(name);
-      body.append(next ? button(name,()=>showSkill(next,()=>showSkill(group,back))) : el("span",name));
+      evolution.append(next ? button(name,()=>showSkill(next,()=>showSkill(group,back))) : el("span",name));
     }
   }
-  body.append(el("h3","投入技能点后习得"));
-  for (const [points,name,effect] of group.rows) {
-    const row = el("div","","skill-node");
-    row.append(el("strong",points+" SP · "+name), el("small"," "+(abilityRoles[name]||[]).join("、")));
-    if (effect) row.append(el("p",effect));
-    body.append(row);
-  }
+  const steps=infoBlock("技能点与习得效果");
+  for (const [points,name,effect] of group.rows) steps.append(skillStep(points,name,effect));
+  body.append(steps);
   const sourceLink=el("a","技能资料来源");
   sourceLink.href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/talents/"+group.slug;
   body.append(sourceLink);
   $("#detail-body").replaceChildren(header,body);
-  if(!dialog.open) dialog.showModal();
+  if(!dialog.open) openSheet(dialog);
 }
 function combatSections(detail) {
   const traits = section("特性");
   const skills = section("技能与所需点数");
   const resistance = section("弱点与抗性");
   if (detail?.traits.length) {
-    const list = el("ul");
-    for (const [name, size, level] of detail.traits) {
-      const row=el("li");row.append(el("strong",name),el("small"," · "+size+" · "+level),el("p",traitEffects[name] || "效果资料待补","muted"));list.append(row);
+    const groups=new Map();
+    for (const [name,size,level] of detail.traits) {
+      if(!groups.has(size)){const block=infoBlock(size);groups.set(size,block);traits.append(block);}
+      const row=el("div","","step-row trait-row");
+      const content=el("div");content.append(el("strong",name),el("p",traitEffects[name] || "效果资料待补"));
+      row.append(el("span",level,"step-cost"),content);groups.get(size).append(row);
     }
-    traits.append(list);
   } else traits.append(el("p", "暂无已收录特性。"));
   if (detail?.talent) {
     const group = skillByName.get(detail.talent);
     if (group) skills.append(button(detail.talent + " · 查看技能养成", () => showSkill(group, () => openMonster(trail.at(-1)))));
     else skills.append(el("p", detail.talent));
-    const list = el("ul");
-    for (const [points, name, effect] of group?.rows || detail.abilities) {
-      const row = el("li", points + " SP · " + name);
-      if (effect) row.append(el("p", effect, "muted"));
-      list.append(row);
-    }
-    skills.append(list);
+    const block=infoBlock("技能点与习得效果");
+    for(const [points,name,effect] of group?.rows || detail.abilities) block.append(skillStep(points,name,effect));
+    skills.append(block);
   } else skills.append(el("p", "暂无已收录技能。"));
   const sizes = Object.keys(detail?.resistances || {});
   if (sizes.length) {
     const controls = el("div", "", "actions");
-    const result = el("ul");
+    const result = el("div");
     function show(size) {
       for (const control of controls.children) control.setAttribute("aria-pressed", control.dataset.size === size);
       result.replaceChildren(...detail.resistances[size].map(([label, value, elements]) =>
-        el("li", `${label} ${value} · ${elements.join("、")}`)));
+        {const block=infoBlock(label+" "+value);const tags=el("div","","res-tags");tags.append(...elements.map(name=>el("span",name)));block.append(tags);return block;}));
     }
     for (const size of sizes) {
       const control = button(`${size} 体型`, () => show(size));
@@ -633,7 +671,7 @@ function renderPair() {
   const [a,b]=chosenParents;
   $("#parent-fields").replaceChildren(...chosenParents.map((m,i)=>{
     const field=el("div","","parent-field");field.append(el("span",i?"亲代二":"亲代一"));
-    const pick=button("",()=>{pickSlot=i;$("#pick-title").textContent=i?"选择亲代二":"选择亲代一";$("#pick-search").value="";renderPicker();$("#picker").showModal();$("#pick-search").focus();});
+    const pick=button("",()=>{pickSlot=i;$("#pick-title").textContent=i?"选择亲代二":"选择亲代一";$("#pick-search").value="";renderPicker();openSheet($("#picker"));});
     pick.className="parent-select";if(m) pick.append(monsterImage(m));
     pick.append(el("strong",m?.name || "选择怪物"),el("b",m?"更换 ▾":"搜索 ▾"));field.append(pick);return field;
   }));
@@ -701,3 +739,53 @@ renderDex();
 renderMap();
 
 syncStars();
+
+let referenceMode="story-steps";
+function openReference(mode,term=""){
+  referenceMode=mode;
+  document.querySelectorAll("#reference-tabs button").forEach(b=>{b.classList.toggle("selected",b.dataset.ref===mode);b.setAttribute("aria-pressed",b.dataset.ref===mode);});
+  $("#story-steps").hidden=mode!=="story-steps";$("#reference-search").hidden=mode==="story-steps";
+  if(mode==="story-steps")return;
+  const cats=mode==="items"?itemDirectory.map(i=>i.category):guideDirectory.map(g=>g[0]);
+  $("#ref-category").replaceChildren(option("全部分类",""),...Array.from(new Set(cats),c=>option(c)));
+  $("#ref-term").value=term;renderReference();
+}
+function renderReference(){
+  const term=normalizeSkill($("#ref-term").value.trim()),category=$("#ref-category").value;
+  const base="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/";
+  const link=(text,url)=>{const a=el("a",text);a.href=base+url;return a;};
+  const nodes=[];
+  if(referenceMode==="guides"){
+    for(const [cat,name,slug,tables] of guideDirectory) {
+      if(category && category!==cat)continue;
+      if(term && !normalizeSkill([name,cat,...tables.flat(3)].join(" ")).includes(term))continue;
+      const entry=section(name+" · "+cat);
+      entry.append(link("原文与配图","articles/"+slug));
+      entry.addEventListener("toggle",()=>{
+        if(!entry.open||entry.dataset.loaded)return;
+        entry.dataset.loaded="yes";
+        for(const [heading,rows] of tables){
+          const wrapper=el("div","","ref-table");const table=el("table","","monster-stats");
+          if(heading)entry.append(el("h4",heading));
+          for(const cells of rows){const row=table.insertRow();for(const cell of cells)row.append(el("td",cell));}
+          wrapper.append(table);entry.append(wrapper);
+        }
+      });
+      nodes.push(entry);
+    }
+  }else{
+    for(const item of itemDirectory){
+      const names=item.drops.map(id=>byId.get(id)?.name||"");
+      if((category&&category!==item.category)||!normalizeSkill([item.name,item.effect,item.method,...item.places,...names].join(" ")).includes(term))continue;
+      const entry=section(item.name+" · "+item.category,term===normalizeSkill(item.name));
+      entry.append(el("p",item.effect),el("p","来源："+(item.method||"详见资料页")));
+      for(const place of item.places)entry.append(el("p",place));
+      const holders=item.drops.filter(id=>byId.has(id));
+      if(holders.length){entry.append(el("h4","掉落怪物"));const chips=el("div","","actions");chips.append(...holders.map(id=>monsterButton(id)));entry.append(chips);}
+      entry.append(link("道具资料","items/"+item.slug));nodes.push(entry);
+    }
+  }
+  $("#ref-count").textContent="找到 "+nodes.length+" 条";$("#ref-list").replaceChildren(...nodes);
+}
+for(const tab of document.querySelectorAll("#reference-tabs button"))tab.onclick=()=>openReference(tab.dataset.ref);
+$("#ref-term").oninput=renderReference;$("#ref-category").onchange=renderReference;openReference("story-steps");
