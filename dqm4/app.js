@@ -25,7 +25,9 @@ try {
   saved = { ...saved, ...JSON.parse(localStorage.getItem(storageKey)) };
 } catch {}
 let family = "";
-let limit = 36;
+let pageNumber = 1;
+let mapTarget;
+let trail = [];
 let currentArea;
 
 function save() {
@@ -97,8 +99,11 @@ function renderDex() {
   const filtered = catalogue.filter((m) => (!family || m.family === family) &&
     (!rank || m.rank === rank) && searchable.get(m.id).includes(query));
   $("#count").textContent = `${filtered.length} 种怪物`;
-  $("#results").replaceChildren(...filtered.slice(0, limit).map((m) => card(m)));
-  $("#more").hidden = filtered.length <= limit;
+  $("#results").replaceChildren(...filtered.slice((pageNumber - 1) * 36, pageNumber * 36).map((m) => card(m)));
+  const pages = Math.max(1, Math.ceil(filtered.length / 36));
+  $("#page-count").textContent = pageNumber + " / " + pages;
+  $("#prev").disabled = pageNumber === 1;
+  $("#next").disabled = pageNumber >= pages;
   for (const filter of $("#families").children) {
     filter.setAttribute("aria-pressed", filter.dataset.family === family);
   }
@@ -127,15 +132,24 @@ function renderMap() {
     return chip;
   }));
   $("#area-title").textContent = currentArea;
-  $("#spawns").replaceChildren(...selected.get(currentArea).map(({ monster, when }) => card(monster, when)));
+  $("#spawns").replaceChildren(...selected.get(currentArea).map(({ monster, when }) => {
+    const entry = card(monster, when);
+    if (monster.id === mapTarget) {
+      entry.classList.add("map-target");
+      entry.querySelector(".card-info").append(el("strong", "当前查找"));
+    }
+    return entry;
+  }));
 }
 
-function goToPlace(place) {
+function goToPlace(place, id) {
+  mapTarget = id;
   $("#detail").close();
   $("#region").value = place.region || "其他地点";
   currentArea = place.area;
   switchPage("map");
   renderMap();
+  $("#spawns .map-target")?.scrollIntoView({block:"center"});
 }
 
 function section(title, open = false) {
@@ -190,6 +204,8 @@ function tree(id, path = []) {
 }
 
 function openMonster(id) {
+  if (!$("#detail").open) trail = [];
+  if (trail.at(-1) !== id) trail.push(id);
   const monster = byId.get(id);
   const dialog = $("#detail");
   const head = el("div", "", "detail-head");
@@ -197,7 +213,19 @@ function openMonster(id) {
   title.id = "monster-name";
   const identity = el("div", "", "identity");
   identity.append(portrait(monster, true), title);
+  if (trail.length > 1) head.append(button("← 返回", () => {
+    trail.pop();
+    openMonster(trail.at(-1));
+  }));
   head.append(identity, button("关闭", () => dialog.close()));
+  const path = el("div", "", "trail");
+  if (trail.length > 1) trail.forEach((key, index) => {
+    if (index) path.append(" › ");
+    path.append(button(byId.get(key).name, () => {
+      trail.length = index + 1;
+      openMonster(key);
+    }));
+  });
   const actions = el("div", "", "actions");
   const add = button(saved.targets.includes(id) ? "查看配种清单" : "加入目标", () => {
     if (!saved.targets.includes(id)) saved.targets.push(id);
@@ -214,7 +242,7 @@ function openMonster(id) {
   const locations = section("入手地点", !monster.recipes.length);
   for (const place of monster.locations) {
     const line = el("p");
-    line.append(button([place.region, place.area].filter(Boolean).join(" · "), () => goToPlace(place)), ` ${place.when}`);
+    line.append(button([place.region, place.area].filter(Boolean).join(" · "), () => goToPlace(place, id)), ` ${place.when}`);
     locations.append(line);
   }
   for (const note of monster.notes) locations.append(el("p", note));
@@ -235,7 +263,7 @@ function openMonster(id) {
   const sourceLink = el("a", "查看原始资料");
   sourceLink.href = source + id;
   $("#detail-body").replaceChildren(head, el("div", `No.${monster.no} · ${monster.rank} · ${monster.family}`, "meta"),
-    actions, method, route, children, locations, ...combatSections(detailsById[id]), sourceLink);
+    path, actions, method, children, route, locations, ...combatSections(detailsById[id]), sourceLink);
   dialog.scrollTop = 0;
   if (!dialog.open) dialog.showModal();
 }
@@ -331,13 +359,43 @@ function renderPlan() {
   if (saved.targets.length && !missing.size) $("#materials").append(el("p", "素材已齐。"));
 }
 
+function pairReason(recipe, a, b) {
+  if (recipe.kind === "4") return "";
+  if (recipe.parents) {
+    const [x, y] = recipe.parents;
+    return recipe.parents.length === 2 && ((a.id === x && b.id === y) || (a.id === y && b.id === x))
+      ? recipe.condition || "指定亲代" : "";
+  }
+  const match = recipe.text?.match(/^([^×()]+) × ([^×()]+?)(?: [(]其中一方为([A-Z]+)级别[)])?$/u);
+  if (!match) return "";
+  const [, left, right, rank] = match;
+  if (rank && a.rank !== rank && b.rank !== rank) return "";
+  const fits = (monster, term) => monster.name === term.trim() || monster.family === term.trim();
+  return (fits(a, left) && fits(b, right)) || (fits(b, left) && fits(a, right)) ? recipe.text : "";
+}
+function renderPair() {
+  const [a, b] = ["#parent-a", "#parent-b"].map(selector => byId.get($(selector).value));
+  const matches = [];
+  if (a && b) for (const monster of catalogue) {
+    const reason = monster.recipes.map(recipe => pairReason(recipe, a, b)).find(Boolean);
+    if (reason) matches.push(card(monster, reason));
+  }
+  $("#pair-results").replaceChildren(...matches);
+  $("#pair-status").textContent = a && b ? "已收录的双亲配方匹配 " + matches.length + " 种" : "请选择两只亲代";
+}
+for (const selector of ["#parent-a", "#parent-b"]) {
+  const select = $(selector);
+  select.append(option("选择怪物", ""), ...catalogue.map(m => option(m.name + " · " + m.no, m.id)));
+  select.addEventListener("change", renderPair);
+}
+renderPair();
 for (const tab of document.querySelectorAll("nav button")) {
   tab.addEventListener("click", () => switchPage(tab.dataset.page));
 }
 for (const entry of ["", ...new Set(catalogue.map((m) => m.family))]) {
   const filter = button(entry || "全部系别", () => {
     family = entry;
-    limit = 36;
+    pageNumber = 1;
     renderDex();
   });
   filter.dataset.family = entry;
@@ -346,9 +404,15 @@ for (const entry of ["", ...new Set(catalogue.map((m) => m.family))]) {
 for (const rank of [...new Set(catalogue.map((m) => m.rank))].sort()) $("#rank").append(option(rank));
 for (const region of regions.keys()) $("#region").append(option(region));
 $("#region").addEventListener("change", renderMap);
-$("#query").addEventListener("input", () => { limit = 36; renderDex(); });
-$("#rank").addEventListener("change", () => { limit = 36; renderDex(); });
-$("#more").addEventListener("click", () => { limit += 36; renderDex(); });
+$("#query").addEventListener("input", () => { pageNumber = 1; renderDex(); });
+$("#rank").addEventListener("change", () => { pageNumber = 1; renderDex(); });
+for (const [selector, delta] of [["#prev", -1], ["#next", 1]]) {
+  $(selector).addEventListener("click", () => {
+    pageNumber += delta;
+    renderDex();
+    $("#count").scrollIntoView({block: "start"});
+  });
+}
 for (const step of document.querySelectorAll("[data-step]")) {
   step.checked = !!saved.steps[step.dataset.step];
   step.addEventListener("change", () => {

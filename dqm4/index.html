@@ -13,7 +13,7 @@
 <header>
   <div class="wrap mast"><p>勇者斗恶龙怪物仙境4</p><h1>中文攻略手册 <small>Beta</small></h1></div>
   <nav class="wrap" aria-label="手册导航">
-    <button data-page="dex">怪物图鉴</button><button data-page="map">地图找怪</button>
+    <button data-page="dex">怪物图鉴</button><button data-page="breed">配合查询</button><button data-page="map">地图找怪</button>
     <button data-page="plan">配种清单</button><button data-page="story">剧情攻略</button>
   </nav>
 </header>
@@ -26,7 +26,12 @@
     </div>
     <p id="count" class="muted" aria-live="polite"></p>
     <div id="results" class="cards"></div>
-    <button id="more">加载更多</button>
+    <div class="pager"><button id="prev">上一页</button><span id="page-count"></span><button id="next">下一页</button></div>
+  </section>
+  <section id="breed" hidden>
+    <h2>双亲试配</h2>
+    <div class="parents"><label>亲代一<select id="parent-a"></select></label><label>亲代二<select id="parent-b"></select></label></div>
+    <p id="pair-status" aria-live="polite"></p><div id="pair-results" class="cards"></div>
   </section>
   <section id="map" hidden>
     <h2>按地区找怪</h2>
