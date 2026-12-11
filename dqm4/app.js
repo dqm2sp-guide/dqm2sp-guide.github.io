@@ -79,31 +79,38 @@ function switchPage(page) {
   if (page === "plan") renderPlan();
 }
 
-function monsterButton(id, text) {
-  return button(text || byId.get(id).name, () => openMonster(id));
+function monsterImage(monster, eager = false) {
+  const image = el("img");
+  image.alt = monster.name;
+  image.loading = eager ? "eager" : "lazy";
+  image.decoding = "async";
+  image.src = "portraits/" + encodeURIComponent(monster.id) + ".webp";
+  return image;
+}
+
+function monsterButton(id) {
+  const m = byId.get(id);
+  const entry = button("", () => openMonster(id));
+  entry.className = "mini-monster";
+  const label = el("span");
+  label.append(el("strong", m.name), el("small", m.rank + " · " + m.family));
+  entry.append(monsterImage(m), label);
+  return entry;
 }
 
 function portrait(monster, eager = false) {
   const frame = el("span", "", "portrait");
-  if (monster.image) {
-    const image = el("img");
-    image.alt = "";
-    image.loading = eager ? "eager" : "lazy";
-    image.decoding = "async";
-    image.addEventListener("error", () => image.remove(), { once: true });
-    image.src = monster.image;
-    frame.append(image);
-  }
+  frame.append(monsterImage(monster, eager));
   return frame;
 }
 
 function card(monster, annotation) {
   const familyIndex = ["史莱姆系","龙系","自然系","魔兽系","物质系","恶魔系","僵尸系"].indexOf(monster.family)+1;
   const element = el("article","","monster-card f-"+familyIndex);
-  const open = monsterButton(monster.id);
+  const open = button("", () => openMonster(monster.id));
   open.className = "monster-open";
   const art = el("div","","card-art");
-  art.append(...portrait(monster).childNodes,el("span",monster.rank,"card-rank"+(["S","SS"].includes(monster.rank)?" high":"")),el("span","NO. "+monster.no,"card-no"));
+  art.append(monsterImage(monster),el("span",monster.rank,"card-rank"+(["S","SS"].includes(monster.rank)?" high":"")),el("span","NO. "+monster.no,"card-no"));
   const info = el("div","","card-body card-info");
   info.append(el("h3",monster.name),el("div",monster.family,"card-meta"),el("span",annotation || "查看合成材料 →","card-cta"));
   open.replaceChildren(art,info);
@@ -184,7 +191,11 @@ function section(title, open = false) {
 function recipeLine(recipe) {
   const line = el("p");
   if (!recipe.parents) {
-    line.textContent = recipe.text;
+    const tokens = recipe.text.split(/( × | [(].*)/u);
+    for (const token of tokens) {
+      const parent = catalogue.find(m => m.name === token);
+      line.append(parent ? monsterButton(parent.id) : token);
+    }
     return line;
   }
   if (recipe.kind === "4") line.append("四只祖代，先分两组配种", el("br"), "（");
@@ -234,7 +245,7 @@ function openMonster(id) {
   const title = el("h2", monster.name);
   title.id = "monster-name";
   const identity = el("div", "", "identity");
-  identity.append(portrait(monster, true), title);
+  identity.append(title);
   if (trail.length > 1) head.append(button("← 返回", () => {
     trail.pop();
     openMonster(trail.at(-1));
