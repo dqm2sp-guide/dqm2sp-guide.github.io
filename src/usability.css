@@ -31,3 +31,8 @@
 .route-group>b{font-size:.85em}.route-plus{margin-left:12px;color:#536855}
 .route-ingredient{width:100%;text-align:left;background:transparent;color:inherit;border:0;cursor:pointer;min-height:44px;padding:4px}
 .route-ingredient img{width:30px;height:30px;object-fit:contain}.route-ingredient small{color:#526451}
+
+nav.game-switch{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;background:#eef1e8;padding:6px 12px;border-bottom:1px solid #dce2d7}
+nav.game-switch a{flex:0 0 auto;scroll-snap-align:center;white-space:nowrap;text-decoration:none;text-align:center;color:#276a54;padding:8px 18px;border-radius:7px;font-weight:700}
+nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
+@media(max-width:700px){nav.game-switch{width:100%;box-sizing:border-box}nav.game-switch a{flex:1 0 85px;box-sizing:border-box;padding:7px 8px}}

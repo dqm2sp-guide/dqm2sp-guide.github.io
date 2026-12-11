@@ -11,3 +11,8 @@ body:has(dialog[open]){overflow:hidden}.pair-parents{display:grid;grid-template-
 .trait-unlock{display:inline-block;margin-left:10px;font-size:11px;color:#51705d;background:#eff3e9;padding:4px 7px;border-radius:5px}.stat-comparison{overflow:auto}.stat-comparison table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.stat-comparison td,.stat-comparison th{padding:10px;border-bottom:1px solid #d8dfcf}
 
 .section-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+nav.game-switch{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;background:#eef1e8;padding:6px 12px;border-bottom:1px solid #dce2d7}
+nav.game-switch a{flex:0 0 auto;scroll-snap-align:center;white-space:nowrap;text-decoration:none;text-align:center;color:#276a54;padding:8px 18px;border-radius:7px;font-weight:700}
+nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
+@media(max-width:700px){nav.game-switch{width:100%;box-sizing:border-box}nav.game-switch a{flex:1 0 85px;box-sizing:border-box;padding:7px 8px}}

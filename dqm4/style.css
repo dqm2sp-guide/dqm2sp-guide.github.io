@@ -3,3 +3,17 @@ dialog.detail{margin:0 0 0 auto;padding:0;border:0;max-width:100vw;height:100dvh
 @media(max-width:700px){.nav button[data-page]{flex-direction:column;flex:1;align-items:center}.parents{display:grid}.parents select{width:100%}}
 
 .recipe-panel p:has(.mini-monster),.recipe-panel .actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block:10px}
+
+nav.game-switch{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;background:#eef1e8;padding:6px 12px;border-bottom:1px solid #dce2d7}
+nav.game-switch a{flex:0 0 auto;scroll-snap-align:center;white-space:nowrap;text-decoration:none;text-align:center;color:#276a54;padding:8px 18px;border-radius:7px;font-weight:700}
+nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
+@media(max-width:700px){nav.game-switch{width:100%;box-sizing:border-box}nav.game-switch a{flex:1 0 85px;box-sizing:border-box;padding:7px 8px}}
+
+@media(max-width:700px){
+  .catalog-filter-panel .facet-row #families{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .catalog-filter-panel .facet-row #ranks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none}
+  #families .facet-choice,#ranks .facet-choice{min-width:0;white-space:nowrap}
+  #families .facet-choice{flex-direction:row;padding:6px 2px;gap:3px}
+  #ranks .facet-choice{flex-direction:column;padding:5px 0;gap:1px}
+  #dex .card-art img{width:clamp(66px,19vw,78px);height:clamp(66px,19vw,78px)}
+}

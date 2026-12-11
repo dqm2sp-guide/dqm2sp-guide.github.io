@@ -11,8 +11,13 @@ body:has(dialog[open]){overflow:hidden}.pair-parents{display:grid;grid-template-
 .trait-unlock{display:inline-block;margin-left:10px;font-size:11px;color:#51705d;background:#eff3e9;padding:4px 7px;border-radius:5px}.stat-comparison{overflow:auto}.stat-comparison table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}.stat-comparison td,.stat-comparison th{padding:10px;border-bottom:1px solid #d8dfcf}
 
 .section-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+
+nav.game-switch{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;background:#eef1e8;padding:6px 12px;border-bottom:1px solid #dce2d7}
+nav.game-switch a{flex:0 0 auto;scroll-snap-align:center;white-space:nowrap;text-decoration:none;text-align:center;color:#276a54;padding:8px 18px;border-radius:7px;font-weight:700}
+nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
+@media(max-width:700px){nav.game-switch{width:100%;box-sizing:border-box}nav.game-switch a{flex:1 0 85px;box-sizing:border-box;padding:7px 8px}}
 </style><body>
-<header><a class="brand" href="dqm1.html">怪兽手册 <small>Beta</small></a><nav aria-label="游戏版本"><a id="one" href="dqm1.html" aria-current="page">DQM1 SP <span>特瑞仙境</span></a><a href="index.html">DQM2 SP <span>伊尔与鲁卡 ↗</span></a></nav></header>
+<header><a class="brand" href="dqm1.html">怪兽手册 <small>Beta</small></a><nav class="game-switch" aria-label="游戏版本"><a id="one" href="dqm1.html" aria-current="page">DQM1 SP <span>特瑞仙境</span></a><a href="index.html">DQM2 SP <span>伊尔与鲁卡 ↗</span></a><a href="dqm4/">DQM4</a></nav></header>
 <main><section class="intro"><div><p class="eyebrow">DQM1 SP · 中文资料库</p><h1>特瑞仙境 SP 图鉴</h1><p id="coverage"></p></div><button id="favorites" aria-pressed="false">☆ 我的收藏</button></section>
 <div class="section-nav" role="tablist" aria-label="手册内容"><button role="tab" aria-selected="true" data-section="catalog">怪物图鉴</button><button role="tab" aria-selected="false" data-section="pair">配合查询</button><button role="tab" aria-selected="false" data-section="story">剧情与练级</button></div><section id="catalog-panel"><section class="filters" aria-label="怪物筛选"><input id="search" type="search" placeholder="搜名字、特性或编号" aria-label="搜索怪物"><select id="family" aria-label="系别"><option value="">全部系别</option></select><select id="rank" aria-label="阶级"><option value="">全部阶级</option></select><button id="reset">重置</button></section>
 <div class="result-line"><span id="count" role="status"></span><span>点开先看合成材料</span></div><section id="cards" class="cards" aria-label="怪物列表"></section><button id="more">显示更多怪物</button>
