@@ -17,3 +17,5 @@ nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
   #ranks .facet-choice{flex-direction:column;padding:5px 0;gap:1px}
   #dex .card-art img{width:clamp(66px,19vw,78px);height:clamp(66px,19vw,78px)}
 }
+
+.skill-node{padding:9px 0;border-bottom:1px solid var(--line)}.skill-node p{font-size:.9rem;color:var(--muted)}.detail-scroll>h3,.recipe-panel>h3{margin:16px 0 8px}.detail-scroll .actions{display:flex;gap:6px;flex-wrap:wrap}

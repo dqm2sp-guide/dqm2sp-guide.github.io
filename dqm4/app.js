@@ -6,7 +6,9 @@ const detailsById = typeof monsterDetails === "undefined" ? {} : monsterDetails;
 const childrenByParent = new Map();
 for (const monster of catalogue) {
   for (const recipe of monster.recipes) {
-    for (const parent of new Set(recipe.parents)) {
+    const namedParents = recipe.parents || (recipe.text || "").split(" × ").flatMap(term =>
+      catalogue.filter(m => m.name === term.split(" (")[0]).map(m => m.id));
+    for (const parent of new Set(namedParents)) {
       if (!childrenByParent.has(parent)) childrenByParent.set(parent, new Set());
       childrenByParent.get(parent).add(monster.id);
     }
@@ -77,6 +79,7 @@ function switchPage(page) {
     tab.classList.toggle("active", tab.dataset.page === page);
   }
   if (page === "plan") renderPlan();
+  if (page === "skills") renderSkillIndex();
 }
 
 function monsterImage(monster, eager = false) {
@@ -312,7 +315,10 @@ function openMonster(id) {
   const panes=sections.map(item=>Array.from(item.children).slice(1));
   function selectTab(i) {
     [...tabs.children].forEach((item,j)=>{item.classList.toggle("selected",i===j);item.setAttribute("aria-selected",i===j);});
-    panel.replaceChildren(...panes[i]);head.children[1].textContent=names[i];
+    if (i === 0) {
+        panel.replaceChildren(el("h3", names[0]), ...panes[0], el("h3", names[1]), ...panes[1]);
+      } else panel.replaceChildren(...panes[i]);
+      head.children[1].textContent=names[i];
   }
   names.forEach((name,i)=>{const t=button(name,()=>selectTab(i));t.setAttribute("role","tab");tabs.append(t);});
   selectTab(0);
@@ -322,6 +328,60 @@ function openMonster(id) {
   if (!dialog.open) dialog.showModal();
 }
 
+const skillByName = new Map(skillGroups.map(group => [group.name, group]));
+const normalizeSkill = text => text.normalize("NFKC").toLowerCase();
+const skillSearchText = new Map(skillGroups.map(group => [group, normalizeSkill([group.name,...group.rows.flatMap(row=>row.slice(1))].join(" "))]));
+function renderSkillIndex() {
+  const term = normalizeSkill($("#skill-search").value.trim());
+  const groups = skillGroups.filter(group => skillSearchText.get(group).includes(term));
+  $("#skill-count").textContent = "找到 " + groups.length + " 个技能组";
+  $("#skill-results").replaceChildren(...groups.map(group => {
+    const entry = button("", () => showSkill(group));
+    entry.className = "skill-card";
+    entry.append(el("strong",group.name), el("small",group.rows.length + " 个学习节点 · " + group.rows.slice(0,3).map(row=>row[1]).join(" · ")));
+    return entry;
+  }));
+}
+$("#skill-search").addEventListener("input", renderSkillIndex);
+function showSkill(group, back) {
+  const dialog = $("#detail");
+  const header = el("header", "", "detail-head");
+  header.append(button("← 返回", back || (()=>dialog.close())),el("span","技能手册","muted"),button("×",()=>dialog.close()));
+  const body = el("div","","detail-scroll");
+  const title = el("h2",group.name); title.id="monster-name";
+  body.append(title,el("h3","技能养成"));
+  if (group.how) body.append(el("p",group.how));
+  const owners = group.owners.filter(id=>byId.has(id));
+  if (owners.length) {
+    body.append(el("h4","初始持有者"));
+    const list = el("div","","actions");
+    for (const id of owners) {
+      const chip = monsterButton(id);
+      chip.addEventListener("click",()=>{trail=[];}, {capture:true});
+      list.append(chip);
+    }
+    body.append(list);
+  }
+  if (group.next.length) {
+    body.append(el("h4","可进化为"));
+    for (const name of group.next) {
+      const next = skillByName.get(name);
+      body.append(next ? button(name,()=>showSkill(next,()=>showSkill(group,back))) : el("span",name));
+    }
+  }
+  body.append(el("h3","投入技能点后习得"));
+  for (const [points,name,effect] of group.rows) {
+    const row = el("div","","skill-node");
+    row.append(el("strong",points+" SP · "+name));
+    if (effect) row.append(el("p",effect));
+    body.append(row);
+  }
+  const sourceLink=el("a","技能资料来源");
+  sourceLink.href="https://gamewith.ai/dragon-quest-monsters-the-withered-world/zh-hans/talents/"+group.slug;
+  body.append(sourceLink);
+  $("#detail-body").replaceChildren(header,body);
+  if(!dialog.open) dialog.showModal();
+}
 function combatSections(detail) {
   const traits = section("特性");
   const skills = section("技能与所需点数");
@@ -332,9 +392,15 @@ function combatSections(detail) {
     traits.append(list);
   } else traits.append(el("p", "暂无已收录特性。"));
   if (detail?.talent) {
-    skills.append(el("p", detail.talent));
+    const group = skillByName.get(detail.talent);
+    if (group) skills.append(button(detail.talent + " · 查看技能养成", () => showSkill(group, () => openMonster(trail.at(-1)))));
+    else skills.append(el("p", detail.talent));
     const list = el("ul");
-    for (const [points, name] of detail.abilities) list.append(el("li", `${points} SP · ${name}`));
+    for (const [points, name, effect] of group?.rows || detail.abilities) {
+      const row = el("li", points + " SP · " + name);
+      if (effect) row.append(el("p", effect, "muted"));
+      list.append(row);
+    }
     skills.append(list);
   } else skills.append(el("p", "暂无已收录技能。"));
   const sizes = Object.keys(detail?.resistances || {});
