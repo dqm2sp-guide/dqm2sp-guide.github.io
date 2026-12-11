@@ -236,31 +236,105 @@ function recipeCard(result, recipe, parts, current, slot = -1) {
 const preferredRecipe = (monster) => monster.recipes.find((recipe) => recipe.parents && !recipe.condition)
   || monster.recipes.find((recipe) => recipe.parents);
 
-function tree(id, path = []) {
+function routeDiagram(id, path = []) {
   const monster = byId.get(id);
-  const item = el("li");
-  item.append(monsterButton(id));
-  const recipe = preferredRecipe(monster);
-  if (path.includes(id)) item.append(" · 路线回环");
-  else if (monster.locations.length && path.length) item.append(` · 可抓：${monster.locations[0].area}`);
-  else if (recipe) {
-    if (recipe.condition) item.append(" · ", recipe.condition);
-    const branches = section(recipe.kind === "4" ? "展开四只祖代" : "展开亲代", path.length === 0);
-    branches.addEventListener("toggle", () => {
-      if (!branches.open || branches.children.length > 1) return;
-      const groups = recipe.kind === "4" ? [recipe.parents.slice(0, 2), recipe.parents.slice(2)] : [recipe.parents];
-      groups.forEach((group, index) => {
-        if (groups.length > 1) branches.append(el("p", `第 ${index + 1} 组`));
-        const list = el("ul");
-        list.append(...group.map((parent) => tree(parent, [...path, id])));
-        branches.append(list);
+  const box = el("div", "", "route-diagram");
+  const head = monsterButton(id);
+  head.className = "route-result";
+  box.append(head);
+  if (path.includes(id)) { box.append(el("small","循环材料，到此为止")); return box; }
+  const places = monster.locations.map(p => [p.region,p.area,p.when].filter(Boolean).join(" · "));
+  if (places.length) box.append(el("p","可抓："+[...new Set(places)].join("；"),"route-location"));
+  if (!monster.recipes.length) {
+    if (!places.length) box.append(el("small",monster.notes.join("；") || "暂无已收录配方"));
+    return box;
+  }
+  const draw = (recipe, body) => {
+    body.replaceChildren(el("div","","route-stem"));
+    const parts = recipeParts(recipe);
+    if(parts.condition) body.append(el("small",parts.condition));
+    const inputs = el("div","","route-inputs");
+    const groups = recipe.kind === "4" ? [parts.terms.slice(0,2),parts.terms.slice(2)] : [parts.terms];
+    groups.forEach((group, index) => {
+      const row = el("div","","route-group");
+      if(groups.length===2) row.append(el("b","第 "+(index+1)+" 组祖代"));
+      group.forEach((term,i) => {
+        if(i) row.append(el("span","＋","route-plus"));
+        if(!byId.has(term)) {row.append(el("strong",term));return;}
+        const child = byId.get(term);
+        const chip=monsterButton(term);chip.className="route-ingredient";row.append(chip);
+        if(child.locations.length) row.append(el("small","可抓："+child.locations[0].area));
+        if(child.recipes.length && ![...path,id].includes(term)) {
+          const branch=section("展开材料");
+          branch.addEventListener("toggle",()=>{if(branch.open && branch.children.length===1) branch.append(routeDiagram(term,[...path,id]));});
+          row.append(branch);
+        }
       });
+      inputs.append(row);
     });
-    item.append(branches);
-  } else item.append(" · 查入手方式");
-  return item;
+    body.append(inputs);
+  };
+  const recipes=[...monster.recipes].sort((a,b)=>Number(!a.parents)-Number(!b.parents));
+  const body=el("div");
+  if(recipes.length>1){
+    const label=el("label","选择配方 ");
+    const select=el("select");
+    recipes.forEach((r,i)=>select.append(option(recipeParts(r).terms.map(t=>byId.get(t)?.name||t).join(" × "),String(i))));
+    select.onchange=()=>draw(recipes[Number(select.value)],body);label.append(select);box.append(label);
+  }
+  draw(recipes[0],body);box.append(body);return box;
 }
 
+// A known catch is a leaf. Finite positive costs keep the chosen recipe graph acyclic.
+const routeCosts = new Map();
+const bestRoutes = new Map();
+for (const m of catalogue) {
+  if (m.locations.length || !m.recipes.some(r=>r.parents)) routeCosts.set(m.id,1);
+}
+function fixedCost(recipe) {
+  return 1 + (recipe.condition ? 1 : 0) + recipe.parents.reduce((cost,id)=>cost+(routeCosts.get(id)??Infinity),0);
+}
+for (let pass=0;pass<catalogue.length;pass++) {
+  let changed=false;
+  for (const m of catalogue) for (const recipe of m.recipes) {
+    if (!recipe.parents) continue;
+    const cost=fixedCost(recipe);
+    if (cost < (routeCosts.get(m.id)??Infinity)) {
+      routeCosts.set(m.id,cost);bestRoutes.set(m.id,recipe);changed=true;
+    }
+  }
+  if (!changed) break;
+}
+function fullRoute(m) {
+  const panel=el("div");panel.append(el("h3","终极配合路线图"));
+  const dependsOnTarget=(id)=>id===m.id || (bestRoutes.get(id)?.parents.some(dependsOnTarget)??false);
+  const first=m.recipes.filter(r=>r.parents && Number.isFinite(fixedCost(r)) && !r.parents.some(dependsOnTarget)).sort((a,b)=>fixedCost(a)-fixedCost(b))[0];
+  if(first){
+    const seen=new Set(),order=[],amount=new Map([[m.id,1]]);
+    const recipeFor=id=>id===m.id?first:bestRoutes.get(id);
+    function visit(id){if(seen.has(id))return;seen.add(id);recipeFor(id)?.parents.forEach(visit);order.push(id);}
+    visit(m.id);order.reverse();
+    for(const id of order) for(const parent of recipeFor(id)?.parents||[]) amount.set(parent,(amount.get(parent)||0)+amount.get(id));
+    for(const id of order.filter(id=>recipeFor(id))){
+      const recipe=recipeFor(id),box=el("section","","route-diagram");box.id="route-step-"+id;
+      const head=el("div","","route-result");head.append(monsterImage(byId.get(id)),el("strong",(id===m.id?"目标怪物":"中间材料")+" · "+byId.get(id).name+" ×"+amount.get(id)));
+      box.append(head,el("div","","route-stem"),el("small",recipe.condition || (recipe.kind==="4"?"两组祖辈分别配出亲代":"亲代材料")));
+      const inputs=el("div","","route-inputs");box.append(inputs);
+      recipe.parents.forEach((parent,i)=>{
+        if(!i || (recipe.kind==="4" && i===2))inputs.append(el("div","","route-group"));
+        else inputs.lastChild.append(el("span","＋","route-plus"));
+        const pm=byId.get(parent),chip=monsterButton(parent);chip.className="route-ingredient";
+        if(recipeFor(parent))chip.addEventListener("click",e=>{e.stopImmediatePropagation();document.getElementById("route-step-"+parent)?.scrollIntoView({block:"center"});},{capture:true});
+        inputs.lastChild.append(chip,el("small",recipeFor(parent)?"查看这只怎么配 ↓":pm.locations[0]?.area || pm.notes[0] || "查看入手方式"));
+      });
+      panel.append(box);
+    }
+    const leaves=order.filter(id=>!recipeFor(id));panel.append(el("h4","基础材料 · 共 "+leaves.reduce((n,id)=>n+amount.get(id),0)+" 只"));
+    for(const id of leaves){const line=el("div","","line");line.append(monsterButton(id),el("span","×"+amount.get(id)));panel.append(line);}
+    const other=section("查看其他配方");other.addEventListener("toggle",()=>{if(other.open && other.children.length===1)other.append(routeDiagram(m.id));});panel.append(other);
+  }else panel.append(routeDiagram(m.id));
+  return panel;
+}
 function openMonster(id) {
   if (!$("#detail").open) trail = [];
   if (trail.at(-1) !== id) trail.push(id);
@@ -306,11 +380,7 @@ function openMonster(id) {
   for (const note of monster.notes) locations.append(el("p", note));
   if (!monster.locations.length && !monster.notes.length) locations.append(el("p", "暂无已列出的野外点位。"));
   const route = section("配种树");
-  if (preferredRecipe(monster)) {
-    const list = el("ul");
-    list.append(tree(id));
-    route.append(list);
-  } else route.append(el("p", "暂无可展开的指定亲代。"));
+  route.append(fullRoute(monster));
   const children = section("能配出什么");
   const uses = outgoingRecipes.get(id);
   const sortedUses = [...uses].sort((a,b) => Number(!a.recipe.parents)-Number(!b.recipe.parents) ||
@@ -352,9 +422,25 @@ function openMonster(id) {
 const skillByName = new Map(skillGroups.map(group => [group.name, group]));
 const normalizeSkill = text => text.normalize("NFKC").toLowerCase();
 const skillSearchText = new Map(skillGroups.map(group => [group, normalizeSkill([group.name,...group.rows.flatMap(row=>row.slice(1))].join(" "))]));
+const groupRoles = new Map(skillGroups.map(g=>[g,new Set(g.rows.flatMap(([,name])=>abilityRoles[name] || (/[+＋]\d+/.test(name)?["能力提升"]:traitEffects[name]?["特性"]:[])))]));
+const skillFilter = {role:"",training:""};
+function drawSkillFilters() {
+  const box=$("#skill-filters");box.replaceChildren();
+  for(const [key,label,choices] of [["role","用途",["攻击","恢复","辅助","能力提升","特性"]],["training","养成",["可继续进化","可由配种习得","原生持有"]]]) {
+    const row=el("div","","facet-row");row.append(el("strong",label));const chips=el("div","","actions");
+    for(const choice of ["",...choices]){
+      const control=button(choice||"全部",()=>{skillFilter[key]=choice;drawSkillFilters();renderSkillIndex();});
+      control.className="facet-choice"+(skillFilter[key]===choice?" active":"");control.setAttribute("aria-pressed",String(skillFilter[key]===choice));chips.append(control);
+    }
+    row.append(chips);box.append(row);
+  }
+}
+drawSkillFilters();
 function renderSkillIndex() {
   const term = normalizeSkill($("#skill-search").value.trim());
-  const groups = skillGroups.filter(group => skillSearchText.get(group).includes(term));
+  const groups = skillGroups.filter(group => skillSearchText.get(group).includes(term) &&
+    (!skillFilter.role || groupRoles.get(group).has(skillFilter.role)) &&
+    (!skillFilter.training || (skillFilter.training==="可继续进化" ? group.next.length : skillFilter.training==="可由配种习得" ? /配种|继承/.test(group.how) : group.owners.length)));
   $("#skill-count").textContent = "找到 " + groups.length + " 个技能组";
   $("#skill-results").replaceChildren(...groups.map(group => {
     const entry = button("", () => showSkill(group));
@@ -393,7 +479,7 @@ function showSkill(group, back) {
   body.append(el("h3","投入技能点后习得"));
   for (const [points,name,effect] of group.rows) {
     const row = el("div","","skill-node");
-    row.append(el("strong",points+" SP · "+name));
+    row.append(el("strong",points+" SP · "+name), el("small"," "+(abilityRoles[name]||[]).join("、")));
     if (effect) row.append(el("p",effect));
     body.append(row);
   }
@@ -409,7 +495,9 @@ function combatSections(detail) {
   const resistance = section("弱点与抗性");
   if (detail?.traits.length) {
     const list = el("ul");
-    for (const [name, size, level] of detail.traits) list.append(el("li", `${name} · ${size} · ${level}`));
+    for (const [name, size, level] of detail.traits) {
+      const row=el("li");row.append(el("strong",name),el("small"," · "+size+" · "+level),el("p",traitEffects[name] || "效果资料待补","muted"));list.append(row);
+    }
     traits.append(list);
   } else traits.append(el("p", "暂无已收录特性。"));
   if (detail?.talent) {
@@ -514,20 +602,34 @@ function pairReason(recipe, a, b) {
   const fits = (monster, term) => monster.name === term.trim() || monster.family === term.trim();
   return (fits(a, left) && fits(b, right)) || (fits(b, left) && fits(a, right)) ? recipe.text : "";
 }
+const chosenParents = [null,null];
+let pickSlot=0;
+function renderPicker() {
+  const term=$("#pick-search").value.normalize("NFKC").trim();
+  const list=catalogue.filter(m=>[m.name,m.no,m.family].some(text=>text.includes(term)));
+  $("#pick-list").replaceChildren(...list.map(m=>{
+    const entry=button("",()=>{chosenParents[pickSlot]=m;$("#picker").close();renderPair();});
+    entry.className="mini-monster";entry.append(monsterImage(m),el("strong",m.name),el("small",m.no+" · "+m.rank));return entry;
+  }));
+  if(!list.length) $("#pick-list").append(el("p","没有匹配的怪物"));
+}
+$("#pick-close").onclick=()=>$("#picker").close();
+$("#pick-search").oninput=renderPicker;
 function renderPair() {
-  const [a, b] = ["#parent-a", "#parent-b"].map(selector => byId.get($(selector).value));
-  const matches = [];
-  if (a && b) for (const monster of catalogue) {
-    const reason = monster.recipes.map(recipe => pairReason(recipe, a, b)).find(Boolean);
-    if (reason) matches.push(card(monster, reason));
+  const [a,b]=chosenParents;
+  $("#parent-fields").replaceChildren(...chosenParents.map((m,i)=>{
+    const field=el("div","","parent-field");field.append(el("span",i?"亲代二":"亲代一"));
+    const pick=button("",()=>{pickSlot=i;$("#pick-title").textContent=i?"选择亲代二":"选择亲代一";$("#pick-search").value="";renderPicker();$("#picker").showModal();$("#pick-search").focus();});
+    pick.className="parent-select";if(m) pick.append(monsterImage(m));
+    pick.append(el("strong",m?.name || "选择怪物"),el("b",m?"更换 ▾":"搜索 ▾"));field.append(pick);return field;
+  }));
+  const matches=[];
+  if(a&&b) for(const monster of catalogue){
+    const reason=monster.recipes.map(recipe=>pairReason(recipe,a,b)).find(Boolean);
+    if(reason)matches.push(card(monster,reason));
   }
   $("#pair-results").replaceChildren(...matches);
-  $("#pair-status").textContent = a && b ? "已收录的双亲配方匹配 " + matches.length + " 种" : "请选择两只亲代";
-}
-for (const selector of ["#parent-a", "#parent-b"]) {
-  const select = $(selector);
-  select.append(option("选择怪物", ""), ...catalogue.map(m => option(m.name + " · " + m.no, m.id)));
-  select.addEventListener("change", renderPair);
+  $("#pair-status").textContent=a&&b ? a.name+" × "+b.name+" · 已收录配方匹配 "+matches.length+" 种" : "请选择两只亲代";
 }
 renderPair();
 for (const tab of document.querySelectorAll("nav button")) {
