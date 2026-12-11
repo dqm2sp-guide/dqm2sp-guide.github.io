@@ -3,14 +3,25 @@
 const $ = (selector) => document.querySelector(selector);
 const byId = new Map(catalogue.map((monster) => [monster.id, monster]));
 const detailsById = typeof monsterDetails === "undefined" ? {} : monsterDetails;
-const childrenByParent = new Map();
-for (const monster of catalogue) {
-  for (const recipe of monster.recipes) {
-    const namedParents = recipe.parents || (recipe.text || "").split(" × ").flatMap(term =>
-      catalogue.filter(m => m.name === term.split(" (")[0]).map(m => m.id));
-    for (const parent of new Set(namedParents)) {
-      if (!childrenByParent.has(parent)) childrenByParent.set(parent, new Set());
-      childrenByParent.get(parent).add(monster.id);
+const byName = new Map(catalogue.map(m => [m.name, m]));
+const outgoingRecipes = new Map(catalogue.map(m => [m.id, []]));
+function recipeParts(recipe) {
+  if (recipe.parents) return {terms: recipe.parents, condition: recipe.condition || "", rank: ""};
+  const [formula, condition = ""] = recipe.text.split(" (");
+  const rank = condition.match(/其中一方为([A-Z]+)级别/);
+  return {terms: formula.split(" × ").map(term => byName.get(term)?.id || term),
+    condition: condition.replace(/\)$/, ""), rank: rank?.[1] || ""};
+}
+for (const result of catalogue) {
+  for (const recipe of result.recipes) {
+    const parts = recipeParts(recipe);
+    for (const current of catalogue) {
+      const slot = parts.terms.findIndex(term => term === current.id || term === current.family);
+      if (slot < 0) continue;
+      const other = parts.terms[1-slot];
+      if (parts.rank && current.rank !== parts.rank &&
+          !catalogue.some(m => m.rank === parts.rank && (m.id === other || m.family === other))) continue;
+      outgoingRecipes.get(current.id).push({result, recipe, parts, slot});
     }
   }
 }
@@ -191,24 +202,35 @@ function section(title, open = false) {
   return element;
 }
 
-function recipeLine(recipe) {
-  const line = el("p");
-  if (!recipe.parents) {
-    const tokens = recipe.text.split(/( × | [(].*)/u);
-    for (const token of tokens) {
-      const parent = catalogue.find(m => m.name === token);
-      line.append(parent ? monsterButton(parent.id) : token);
+function recipeCard(result, recipe, parts, current, slot = -1) {
+  const four = recipe.kind === "4";
+  const families = parts.terms.filter(term => !byId.has(term)).length;
+  const type = four ? "四体配合" : families === 2 ? "系别配合" : families ? "种族 × 系别" : "固定配合";
+  const card = el("article", "", "recipe " + (current ? "recipe-forward" : "recipe-incoming"));
+  const top = el("div", "", "recipe-top");
+  top.append(el("span", type));
+  if (parts.condition) top.append(el("span", parts.condition, "short"));
+  card.append(top, el("div", four ? "祖辈材料" : "亲代材料", "recipe-role"));
+  let members;
+  parts.terms.forEach((term, i) => {
+    if (i === 0 || (four && i === 2)) {
+      members = el("div", "", "recipe-members");
+      if (four) members.append(el("small", i === 0 ? "第一组" : "第二组"));
+      card.append(members);
+    } else members.append(el("span", "＋", "operator"));
+    if (byId.has(term)) members.append(monsterButton(term));
+    else if (current && i === slot) members.append(monsterButton(current.id));
+    else {
+      const neededRank = current && parts.rank && current.rank !== parts.rank ? " · "+parts.rank+" 级" : "";
+      const chip = el("span", "", "mini-monster");
+      chip.append(el("strong", term + neededRank));
+      members.append(chip);
     }
-    return line;
-  }
-  if (recipe.kind === "4") line.append("四只祖代，先分两组配种", el("br"), "（");
-  recipe.parents.forEach((id, index) => {
-    if (index) line.append(recipe.kind === "4" && index === 2 ? "） × （" : " × ");
-    line.append(monsterButton(id));
   });
-  if (recipe.kind === "4") line.append("）");
-  if (recipe.condition) line.append(" ", recipe.condition);
-  return line;
+  const target = el("div", "", "recipe-target");
+  target.append(el("span", four ? "两代配合后得到 ↓" : "配合得到 ↓"), monsterButton(result.id));
+  card.append(target);
+  return card;
 }
 
 const preferredRecipe = (monster) => monster.recipes.find((recipe) => recipe.parents && !recipe.condition)
@@ -273,7 +295,7 @@ function openMonster(id) {
   inventory.append(stockInput(id, false));
   actions.append(add, inventory);
   const method = section("怎么配种", true);
-  method.append(...monster.recipes.map(recipeLine));
+  method.append(...monster.recipes.map(recipe => recipeCard(monster, recipe, recipeParts(recipe))));
   if (!monster.recipes.length) method.append(el("p", "资料索引暂无配方。"));
   const locations = section("入手地点", !monster.recipes.length);
   for (const place of monster.locations) {
@@ -290,12 +312,11 @@ function openMonster(id) {
     route.append(list);
   } else route.append(el("p", "暂无可展开的指定亲代。"));
   const children = section("能配出什么");
-  const usedBy = childrenByParent.get(id);
-  if (usedBy?.size) {
-    const choices = el("div", "", "actions");
-    choices.append(...Array.from(usedBy, (child) => monsterButton(child)));
-    children.append(choices);
-  } else children.append(el("p", "目前没有可确认的指定亲代记录。"));
+  const uses = outgoingRecipes.get(id);
+  const sortedUses = [...uses].sort((a,b) => Number(!a.recipe.parents)-Number(!b.recipe.parents) ||
+    a.parts.terms.filter(t=>!byId.has(t)).length-b.parts.terms.filter(t=>!byId.has(t)).length);
+  for (const use of sortedUses) children.append(recipeCard(use.result, use.recipe, use.parts, monster, use.slot));
+  if (!uses.length) children.append(el("p", "暂无已收录的后续配方。"));
   const sourceLink = el("a", "查看原始资料");
   sourceLink.href = source + id;
   head.replaceChildren(button(trail.length>1?"← 上一步":"← 返回列表",()=> {
