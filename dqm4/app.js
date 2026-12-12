@@ -90,7 +90,7 @@ function switchPage(page) {
     tab.classList.toggle("active", tab.dataset.page === page);
   }
   window.scrollTo(0,0);
-  if (page === "plan") renderPlan();
+  if(page==="breed")renderPair();if (page === "plan") renderPlan();
   if (page === "skills") renderSkillIndex();
 }
 
@@ -362,10 +362,10 @@ function monsterProfileSections(monster) {
     for(const [name,value,rank,total] of data.stats){
       const row=body.insertRow();for(const text of [name,value,rank+" / "+total])row.append(el("td",String(text)));
     }
-    const block=infoBlock("基础能力与排名");block.append(table);stats.append(block);
+    const block=infoBlock("基础能力与排名");block.append(table);stats.append(capTool(monster,data.stats),block);
   }else stats.append(el("p","资料页暂无能力上限排名。"));
   const builds=section("推荐培养");
-  if(data.tier)builds.append(el("p","资料站评价 · "+data.tier));
+  if(data.stats?.length)builds.append(buildTool(monster,data.stats));if(data.tier)builds.append(el("p","资料站评价 · "+data.tier));
   if(monster.id==="lucifus-eagle-of-death")builds.append(el("p","优先压制怕毒或即死的目标。敏捷配置争取先手；面对控制队，可换用下列 L 体型抗性配置。"));
   for(const [title,variant,rows] of data.builds||[]){
     const block=infoBlock([title,variant].filter(Boolean).join(" · ") || "培养配置"); builds.append(block);
@@ -431,6 +431,7 @@ function openMonster(id) {
   }
   for (const note of monster.notes) locations.append(el("p", note));
   if (!monster.locations.length && !monster.notes.length) locations.append(el("p", "暂无已列出的野外点位。"));
+  const pts=pointsFor(id);if(pts.length)locations.prepend(button("地图定位 · "+pts.length+" 处",()=>openPins(id)));
   const drops=itemDirectory.filter(i=>i.drops.includes(id));
   if(drops.length){
     locations.append(el("h4","掉落道具"));
@@ -495,7 +496,7 @@ function drawSkillFilters() {
 drawSkillFilters();
 function renderSkillIndex() {
   const term = normalizeSkill($("#skill-search").value.trim());
-  const groups = skillGroups.filter(group => skillSearchText.get(group).includes(term) &&
+  const groups = skillGroups.filter(group => term.split(/\s+/).every(word=>skillSearchText.get(group).includes(word)) &&
     (!skillFilter.role || groupRoles.get(group).has(skillFilter.role)) &&
     (!skillFilter.training || (skillFilter.training==="可继续进化" ? group.next.length : skillFilter.training==="可由配种习得" ? /配种|继承/.test(group.how) : group.owners.length)));
   $("#skill-count").textContent = "找到 " + groups.length + " 个技能组";
@@ -527,7 +528,7 @@ function showSkill(group, back) {
     }
     holders.append(list);
   }
-  if (group.next.length) {
+  const tree=trainingTree(group,back);if(tree)body.append(tree);if (!tree && group.next.length) {
     const evolution=infoBlock("可进化为");body.append(evolution);
     for (const name of group.next) {
       const next = skillByName.get(name);
@@ -570,7 +571,7 @@ function combatSections(detail) {
     const result = el("div");
     function show(size) {
       for (const control of controls.children) control.setAttribute("aria-pressed", control.dataset.size === size);
-      result.replaceChildren(...detail.resistances[size].map(([label, value, elements]) =>
+      result.replaceChildren(resistanceTool(detail.resistances[size]),resistPlan(detail.resistances[size]),...detail.resistances[size].map(([label, value, elements]) =>
         {const block=infoBlock(label+" "+value);const tags=el("div","","res-tags");tags.append(...elements.map(name=>el("span",name)));block.append(tags);return block;}));
     }
     for (const size of sizes) {
@@ -654,7 +655,7 @@ function pairReason(recipe, a, b) {
   const fits = (monster, term) => monster.name === term.trim() || monster.family === term.trim();
   return (fits(a, left) && fits(b, right)) || (fits(b, left) && fits(a, right)) ? recipe.text : "";
 }
-const chosenParents = [null,null];
+let chosenParents=[null,null];for(const [sel,n] of [["#two",2],["#four",4],["#clearPair",0]])$(sel).onclick=()=>{chosenParents=Array(n||chosenParents.length).fill(null);renderPair()};
 let pickSlot=0;
 function renderPicker() {
   const term=$("#pick-search").value.normalize("NFKC").trim();
@@ -668,14 +669,17 @@ function renderPicker() {
 $("#pick-close").onclick=()=>$("#picker").close();
 $("#pick-search").oninput=renderPicker;
 function renderPair() {
-  const [a,b]=chosenParents;
+  const [a,b]=chosenParents,four=chosenParents.length===4;
+  $("#four").setAttribute("aria-pressed",four);$("#two").setAttribute("aria-pressed",!four);
+  $("#pair-results").className=four?"four-list":"catalog";
   $("#parent-fields").replaceChildren(...chosenParents.map((m,i)=>{
-    const field=el("div","","parent-field");field.append(el("span",i?"亲代二":"亲代一"));
-    const pick=button("",()=>{pickSlot=i;$("#pick-title").textContent=i?"选择亲代二":"选择亲代一";$("#pick-search").value="";renderPicker();openSheet($("#picker"));});
+    const field=el("div","","parent-field");field.append(el("span",four?"祖辈 "+(i+1):i?"亲代二":"亲代一"));
+    const pick=button("",()=>{pickSlot=i;$("#pick-title").textContent="选择怪物";$("#pick-search").value="";renderPicker();openSheet($("#picker"));});
     pick.className="parent-select";if(m) pick.append(monsterImage(m));
-    pick.append(el("strong",m?.name || "选择怪物"),el("b",m?"更换 ▾":"搜索 ▾"));field.append(pick);return field;
+    pick.append(el("strong",m?.name || "选择怪物"),el("b",m?"更换 ▾":"搜索 ▾"));field.append(pick);if(m)field.append(button("移除",()=>{chosenParents[i]=null;renderPair()}));return field;
   }));
   const matches=[];
+  if(four)return fourResults();
   if(a&&b) for(const monster of catalogue){
     const reason=monster.recipes.map(recipe=>pairReason(recipe,a,b)).find(Boolean);
     if(reason)matches.push(card(monster,reason));
@@ -789,3 +793,4 @@ function renderReference(){
 }
 for(const tab of document.querySelectorAll("#reference-tabs button"))tab.onclick=()=>openReference(tab.dataset.ref);
 $("#ref-term").oninput=renderReference;$("#ref-category").onchange=renderReference;openReference("story-steps");
+

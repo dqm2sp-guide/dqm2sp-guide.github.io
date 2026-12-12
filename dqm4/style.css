@@ -47,3 +47,31 @@ nav.game-switch a[aria-current=page]{color:#fff;background:#276a54}
 .info-block .step-row,.info-block .info-pair{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:start;gap:12px;padding:10px 12px;border:0;border-top:1px solid var(--line)}
 .step-cost{display:inline-block;min-width:4em;text-align:center;background:#edf2e9;color:#264b3c;padding:2px 5px;border-radius:5px;font-size:.8rem;font-weight:700;font-variant-numeric:tabular-nums}.step-role{margin-left:8px;color:#52685c}
 .detail-scroll .step-row p{margin:3px 0 0;color:#43584d;font-size:.88rem}.info-block .info-pair{grid-template-columns:minmax(4.5em,auto) minmax(0,2fr);overflow-wrap:anywhere}.info-block .info-pair button{justify-self:start;margin:0}.res-tags{display:flex;gap:6px;flex-wrap:wrap;padding:10px 12px}.res-tags span{border:1px solid var(--line);border-radius:5px;padding:2px 7px}.monster-stats td:not(:first-child),.monster-stats th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+#atlas,.four-box{padding:12px;background:#fffefa;border:1px solid #d7dfda;border-radius:14px;margin-bottom:14px}
+#atlas :is(input,select,button),.res-calc select,.four-box input{font-size:16px;max-width:100%;padding:8px;margin:3px 0}
+#atlas-search,#atlas-zone{width:100%}
+#atlas-panel{overflow:auto;max-height:52vh;border-radius:10px}
+#atlas-canvas{position:relative;display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+#atlas-canvas img{display:block;width:100%;aspect-ratio:1}
+#atlas button.atlas-dot{position:absolute;transform:translate(-50%,-50%);background:#145b49;color:white;border:2px solid white;border-radius:50%;width:24px;height:24px;min-height:0;min-width:0;padding:0;margin:0;font:bold 11px sans-serif;box-shadow:0 1px 4px #2229}
+#atlas button.done{background:#666}
+#atlas button.chosen,.pair-lab button[aria-pressed=true]{background:#aa391e;color:white;z-index:2}
+#atlas-info,.four-box label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #ddd}
+#atlas-list{max-height:22vh;overflow:auto}
+#atlas-list button,.res-calc button,.res-calc small{display:block;width:100%;text-align:left;padding:9px}
+.four-box input{width:70px}.four-box label span{flex:1}.res-calc select{width:48%}
+.tool-panel{background:#fffefa;border:1px solid #d7dfda;border-radius:12px;padding:13px;margin:12px 0}
+.tool-panel summary,.tree-root{color:#205944;font-weight:700;cursor:pointer}
+.lab-grid,.lookup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.lab-grid label{min-width:0;font-size:13px;color:#435a50}
+.lab-grid :is(select,input),.tool-panel input[type=search]{display:block;width:100%;min-width:0;max-width:100%;font-size:16px;background:white;border:1px solid #bbcfc6;color:#183e33;border-radius:8px;padding:9px;margin-top:5px}
+.route-check{display:flex;gap:10px;padding:12px 0;align-items:baseline;line-height:1.6;border-bottom:1px solid #dde6df}
+.route-check input{flex:none;accent-color:#20664e}
+.route-check:has(:checked){color:#557166;background:#eef6ef}
+.skill-tree,.skill-tree ul{list-style:none;margin:0 0 12px 9px;padding:0 0 0 13px;border-left:2px solid #71a08f}
+.skill-tree li{position:relative;padding:7px 0}
+.skill-tree li:before{content:"";position:absolute;top:26px;left:-13px;width:13px;border-top:2px solid #71a08f}
+.skill-tree small,.build-lines small{display:block;line-height:1.6;padding:6px 0 10px}
+.tree-root{margin-top:8px}.lookup p{grid-column:1/-1}
+#atlas-panel{overscroll-behavior-x:contain}
+@media(max-width:600px){#parent-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.parent-field{min-width:0}}
