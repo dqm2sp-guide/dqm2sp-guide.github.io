@@ -7,16 +7,29 @@ const kinds={monster:"怪物",strong:"强敌","mini-medal":"小徽章",chest:"�
 for(const [key,label] of Object.entries(kinds))atlasType.append(option(label,key));
 atlasType.value="monster";
 let focusedMonster="",zoom=1;
-function drawAtlas(id=""){
+const roster=el("div","","map-roster");$("#atlas-count").after(roster);
+function drawAtlas(id="",chosen=""){
  focusedMonster=id;
  const term=atlasSearch.value.trim().normalize("NFKC"),prev=atlasZone.value;
  const matches=(id?pointsFor(id):pins).filter(p=>(!atlasType.value||p.type===atlasType.value)&&(!atlasDone.checked||!saved.steps["pin"+p.id])&&(id||[p.label,p.title,...p.lines].join(" ").normalize("NFKC").includes(term)));
  const counts=new Map();for(const p of matches)counts.set(p.map,(counts.get(p.map)||0)+1);
  atlasZone.replaceChildren(...zones.filter(z=>counts.has(z.id)).map(z=>option(z.name+" · "+counts.get(z.id),z.id)));
  if(counts.has(prev))atlasZone.value=prev;
- const zone=atlasZone.value,local=matches.filter(p=>p.map===zone),canvas=$("#atlas-canvas"),list=$("#atlas-list"),info=$("#atlas-info");
+ const zone=atlasZone.value,allHere=matches.filter(p=>p.map===zone),canvas=$("#atlas-canvas"),list=$("#atlas-list"),info=$("#atlas-info");
+ roster.replaceChildren();
+ const species=p=>byId.get(p.href?.split("/").pop());
+ const groups=new Map();
+ for(const p of allHere){const key=species(p)?.id||"other";if(!groups.has(key))groups.set(key,[]);groups.get(key).push(p)}
+ const filter=allHere.some(species)&&groups.size>1;
+ const key=groups.has(chosen)?chosen:groups.keys().next().value;
+ const local=filter?groups.get(key):allHere;
+ if(filter)for(const [mid,pts] of groups){
+  const m=byId.get(mid),btn=button("",()=>{const y=roster.scrollTop;drawAtlas(id,mid);roster.scrollTop=y});
+  if(m)btn.append(monsterImage(m));else btn.append(el("b","◇"));
+  btn.append(el("span",m?.name||"其他点位"));btn.setAttribute("aria-pressed",String(mid===key));roster.append(btn)
+ }
  canvas.replaceChildren();list.replaceChildren();info.replaceChildren();
- $("#atlas-count").textContent=matches.length?"共 "+matches.length+" 处 · 当前地图 "+local.length+" 处":"没有匹配点位，试试其他分类或关键词";
+ $("#atlas-count").textContent=filter?"本图 "+groups.size+" 组 · "+(byId.get(key)?.name||"其他")+" "+local.length+" 处":matches.length?"共 "+matches.length+" 处 · 当前地图 "+local.length+" 处":"没有匹配点位，试试其他分类或关键词";
  if(!local.length)return;
  for(let y=0;y<2;y++)for(let x=0;x<2;x++){const img=el("img");img.alt="";img.src="maps/"+zone+"-"+x+"-"+y+".webp";canvas.append(img)}
  const panel=$("#atlas-panel");panel.scrollTo(0,0);
@@ -27,18 +40,19 @@ function drawAtlas(id=""){
    dot.classList.add("chosen");row.classList.add("chosen");
    info.replaceChildren(el("strong",title),el("span",description));
    const mid=p.href?.split("/").pop();
-   if(byId.has(mid))info.append(button("查看图鉴",()=>openMonster(mid)));
-   if(p.checkable)info.append(button(saved.steps["pin"+p.id]?"撤销收集":"标记已收集",()=>{saved.steps["pin"+p.id]=!saved.steps["pin"+p.id];save();drawAtlas(focusedMonster);$("#point"+p.id)?.click()}));
+   if(byId.has(mid))info.prepend(monsterImage(byId.get(mid)));if(byId.has(mid))info.append(button("查看图鉴",()=>openMonster(mid)));
+   if(p.checkable)info.append(button(saved.steps["pin"+p.id]?"撤销收集":"标记已收集",()=>{saved.steps["pin"+p.id]=!saved.steps["pin"+p.id];save();drawAtlas(focusedMonster,key);$("#point"+p.id)?.click()}));
    if(center){panel.scrollTo(dot.offsetLeft-panel.clientWidth/2,dot.offsetTop-panel.clientHeight/2);panel.scrollIntoView({block:"center"})}
   }
   const done=saved.steps["pin"+p.id],dot=button(done?"✓":String(i+1),()=>select(false)),row=button((done?"✓ ":"")+(i+1)+" · "+title+" "+description,()=>select(true));
-  dot.id="point"+p.id;dot.title=title;dot.className="atlas-dot"+(done?" done":"");dot.style.left=p.pos[1]/2.56+"%";dot.style.top=-p.pos[0]/2.56+"%";
+  if(species(p)){dot.replaceChildren(monsterImage(species(p),true));dot.classList.add("face");row.prepend(monsterImage(species(p)))}
+  dot.id="point"+p.id;dot.title=title;dot.className=(species(p)?"face ":"")+"atlas-dot"+(done?" done":"");dot.style.left=p.pos[1]/2.56+"%";dot.style.top=-p.pos[0]/2.56+"%";
   canvas.append(dot);list.append(row);if(!i)select(false)
  })
 }
 atlasZone.onchange=()=>drawAtlas(focusedMonster);
-atlasSearch.oninput=atlasType.onchange=atlasDone.onchange=()=>drawAtlas();
-$("#atlas-reset").onclick=()=>{atlasSearch.value=atlasType.value="";atlasDone.checked=false;drawAtlas()};
+atlasSearch.oninput=atlasDone.onchange=()=>drawAtlas();atlasType.onchange=()=>{atlasSearch.value="";drawAtlas()};
+$("#atlas-reset").onclick=()=>{atlasSearch.value="";atlasType.value="monster";atlasDone.checked=false;drawAtlas()};
 $("#atlas-zoom").onclick=()=>{zoom=zoom%3+1;$("#atlas-canvas").style.width=zoom*100+"%";$("#atlas-zoom").textContent=zoom+"×";$("#atlas-canvas .chosen")?.scrollIntoView({block:"center",inline:"center"})};
 drawAtlas();
 

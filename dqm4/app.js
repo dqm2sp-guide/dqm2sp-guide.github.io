@@ -221,7 +221,7 @@ function recipeCard(result, recipe, parts, current, slot = -1) {
   const families = parts.terms.filter(term => !byId.has(term)).length;
   const type = four ? "四体配合" : families === 2 ? "系别配合" : families ? "种族 × 系别" : "固定配合";
   const card = el("article", "", "recipe " + (current ? "recipe-forward" : "recipe-incoming"));
-  const top = el("div", "", "recipe-top");
+  if(four)card.classList.add("four-layout");const top = el("div", "", "recipe-top");
   top.append(el("span", type));
   if (parts.condition) top.append(el("span", parts.condition, "short"));
   card.append(top, el("div", four ? "祖辈材料" : "亲代材料", "recipe-role"));
@@ -385,7 +385,7 @@ function monsterProfileSections(monster) {
       line.append(el("span",effect));block.append(line);
     }
   }
-  return [stats,builds];
+  const hint=tailored(monster);if(hint)builds.append(hint);return [stats,builds];
 }
 function openMonster(id) {
   if (!$("#detail").open) trail = [];
@@ -594,7 +594,7 @@ function missingMaterials() {
       return;
     }
     const monster = byId.get(id);
-    const recipe = preferredRecipe(monster);
+    const recipe = plannedRecipe(monster,available);
     if (recipe && !monster.locations.length && !path.includes(id)) {
       for (const parent of recipe.parents) allocate(parent, [...path, id]);
     } else missing.set(id, (missing.get(id) || 0) + 1);
@@ -611,14 +611,14 @@ function stockInput(id, refresh = true) {
   quantity.value = saved.stock[id] || 0;
   quantity.setAttribute("aria-label", `${byId.get(id).name}持有数量`);
   quantity.addEventListener("change", () => {
-    saved.stock[id] = Math.min(999, Math.max(0, Math.trunc(Number(quantity.value) || 0)));
+    historyStock();saved.stock[id] = Math.min(999, Math.max(0, Math.trunc(Number(quantity.value) || 0)));
     save();
     if (refresh) renderPlan();
   });
   return quantity;
 }
 
-function renderPlan() {
+function renderPlan() { if(mode!==0)farmPage();
   const targets = saved.targets.map((id) => {
     const row = el("div", "", "line");
     row.append(monsterButton(id), button("移除", () => {
@@ -631,11 +631,11 @@ function renderPlan() {
   $("#targets").replaceChildren(...(targets.length ? targets : [el("p", "还没有目标。")]));
   const missing = missingMaterials();
   const ids = new Set([...missing.keys(), ...Object.keys(saved.stock).filter((id) => saved.stock[id] && byId.has(id))]);
-  $("#materials").replaceChildren(el("p", "按清单顺序扣除持有数量。可抓的先列为抓捕素材，其余按第一条指定亲代路线展开。", "muted"),
+  $("#materials").replaceChildren(el("p", "按清单顺序扣除持有数量。可抓的先列为抓捕素材，其余优先利用已有指定素材，再按路线成本估算。", "muted"),
     ...Array.from(ids, (id) => {
       const row = el("div", "", "line");
       const location = byId.get(id).locations[0];
-      row.append(monsterButton(id), el("span", `缺 ${missing.get(id) || 0}${location ? " · " + location.area : ""}`), stockInput(id));
+      row.append(monsterButton(id), el("span",missing.has(id)?"缺 "+missing.get(id)+(location?" · "+location.area:""):"持有"), stockInput(id));
       return row;
     }));
   if (saved.targets.length && !missing.size) $("#materials").append(el("p", "素材已齐。"));
@@ -764,7 +764,7 @@ function renderReference(){
       if(category && category!==cat)continue;
       if(term && !normalizeSkill([name,cat,...tables.flat(3)].join(" ")).includes(term))continue;
       const entry=section(name+" · "+cat);
-      entry.append(link("原文与配图","articles/"+slug));
+      if(notes[slug])entry.append(el("p",notes[slug]));entry.append(link("原文与配图","articles/"+slug));
       entry.addEventListener("toggle",()=>{
         if(!entry.open||entry.dataset.loaded)return;
         entry.dataset.loaded="yes";

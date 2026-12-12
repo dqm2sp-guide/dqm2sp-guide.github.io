@@ -100,7 +100,7 @@ function routeSteps(){
  steps.forEach((t,j)=>{
  const key="route-"+i+"-"+j,check=el("input"),row=el("label","","route-check");check.type="checkbox";check.checked=!!saved.steps[key];check.onchange=()=>{saved.steps[key]=check.checked;save();update()};row.append(check,t);box.append(row)
  });
- for(const z of zones.filter(z=>maps.some(n=>z.name.startsWith(n))&&pins.some(p=>p.map===z.id)))links.append(button(z.name,()=>{switchPage("map");$("#atlas-reset").click();atlasZone.value=z.id;drawAtlas()}));
+ for(const z of zones.filter(z=>maps.some(n=>z.name.startsWith(n))&&pins.some(p=>p.map===z.id)))links.append(button(z.name,()=>{switchPage("map");$("#atlas-reset").click();atlasType.value="";drawAtlas();atlasZone.value=z.id;drawAtlas()}));
  update();box.append(links);list.after(box)
  })
 }
@@ -125,3 +125,4 @@ function resistPlan(groups){
  }
  grid.onchange=render;render();box.append(grid,out);return box
 }
+
